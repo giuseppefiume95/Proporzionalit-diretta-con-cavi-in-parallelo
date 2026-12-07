@@ -1,0 +1,3383 @@
+<!DOCTYPE html>
+<html lang="it"><head>
+  
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laboratorio Kanthal — Dal Discreto al Continuo (Legge di Ohm)</title>
+  <meta name="description" content="Simulatore interattivo di laboratorio per lo studio della proporzionalità diretta tra corrente elettrica, numero di fili in parallelo e sezione equivalente continua in Kanthal.">
+  <meta property="og:title" content="Laboratorio Kanthal — Dal Discreto al Continuo (Legge di Ohm)">
+  <meta property="og:description" content="Simulatore interattivo di laboratorio per lo studio della proporzionalità diretta tra corrente elettrica, numero di fili in parallelo e sezione equivalente continua in Kanthal.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    /* ==========================================================================
+       1. SISTEMA VISIVO "MODERN TECH LAB" — STRUMENTAZIONE DA BANCO
+       Distribuzione 60-30-10:
+       - 60% Canvas neutro scuro (#080c14)
+       - 30% Pannelli rack, bordi 1px e superfici strumentali (#101725 / #151f31)
+       - 10% Accenti calibrati: Ciano (#06b6d4) per Amperometro,
+         Ambra (#f59e0b) per Alimentatore / Kanthal, Smeraldo (#10b981) per Voltmetro
+       ========================================================================== */
+    :root {
+      --bg-canvas: #080c14;
+      --bg-panel: #101725;
+      --bg-panel-elevated: #162033;
+      --bg-display: #05080f;
+      --bg-input: #0c1320;
+
+      --border-hairline: #1e2c42;
+      --border-strong: #2f4363;
+
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --accent-cyan: #06b6d4;
+      --accent-cyan-bright: #22d3ee;
+
+      --accent-amber: #f59e0b;
+      --accent-amber-bright: #fbbf24;
+
+      --accent-emerald: #10b981;
+      --accent-emerald-bright: #34d399;
+
+      --accent-rose: #f43f5e;
+      --accent-violet: #a78bfa;
+
+      --font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(circle at 20% 0%, rgba(6, 182, 212, 0.04) 0%, transparent 45%),
+        radial-gradient(circle at 85% 10%, rgba(245, 158, 11, 0.035) 0%, transparent 40%);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      letter-spacing: 0.01em;
+    }
+
+    .tabular {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent-cyan-bright);
+      outline-offset: 2px;
+    }
+
+    /* ==========================================================================
+       2. BARRA TELEMETRIA AMBIENTALE & HEADER
+       ========================================================================== */
+    .lab-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: rgba(8, 12, 20, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .brand-zone {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sep {
+      color: var(--text-muted);
+    }
+
+    .brand-sub {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    .env-telemetry {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .env-reading {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .env-label {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+    }
+
+    .env-value {
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+
+    .env-divider {
+      width: 1px;
+      height: 16px;
+      background-color: var(--border-hairline);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       3. BOTTONI E CONTROLLI COMUNI
+       ========================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 16px;
+      border-radius: var(--radius-md);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 120ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--accent-cyan);
+      color: #04131a;
+      border-color: var(--accent-cyan-bright);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-cyan-bright);
+    }
+
+    .btn-amber {
+      background-color: var(--accent-amber);
+      color: #1a1002;
+      border-color: var(--accent-amber-bright);
+    }
+
+    .btn-amber:hover:not(:disabled) {
+      background-color: var(--accent-amber-bright);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-panel-elevated);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: #1e2c44;
+      border-color: #415a80;
+    }
+
+    .btn-ghost {
+      background-color: transparent;
+      color: var(--text-secondary);
+      border-color: var(--border-hairline);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      color: var(--text-primary);
+      background-color: var(--bg-panel-elevated);
+      border-color: var(--border-strong);
+    }
+
+    .btn-danger-outline {
+      background-color: transparent;
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.35);
+    }
+
+    .btn-danger-outline:hover:not(:disabled) {
+      background-color: rgba(244, 63, 94, 0.12);
+      border-color: var(--accent-rose);
+      color: #ffe4e6;
+    }
+
+    .btn-icon {
+      min-width: 42px;
+      padding: 8px 12px;
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+    }
+
+    /* ==========================================================================
+       4. LAYOUT PRINCIPALE DEL LABORATORIO
+       ========================================================================== */
+    .lab-container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .bench-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.52fr) minmax(350px, 1fr);
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .panel-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      text-wrap: balance;
+    }
+
+    .panel-meta {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ==========================================================================
+       5. SELETTORE SEZIONE S₀ CON BLOCCO SPERIMENTALE
+       ========================================================================== */
+    .section-selector-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 14px;
+      background-color: var(--bg-display);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    .section-selector-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .section-selector-title {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .section-lock-note {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .section-lock-note.is-locked {
+      color: var(--accent-amber-bright);
+    }
+
+    .section-options-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .section-btn {
+      min-height: 40px;
+      padding: 6px 4px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      transition: border-color 150ms, background-color 150ms, color 150ms;
+    }
+
+    .section-btn:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .section-btn.is-active {
+      background-color: rgba(6, 182, 212, 0.14);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan-bright);
+    }
+
+    .section-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.62;
+    }
+
+    .section-btn.is-active:disabled {
+      opacity: 0.92;
+      border-color: rgba(245, 158, 11, 0.65);
+      background-color: rgba(245, 158, 11, 0.1);
+      color: var(--accent-amber-bright);
+    }
+
+    .section-btn-sub {
+      font-size: 0.66rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .section-btn.is-active .section-btn-sub {
+      color: inherit;
+      opacity: 0.85;
+    }
+
+    /* ==========================================================================
+       6. BANCO DI PROVA REALE VERTICALE (SVG) & CONTROLLI FILI
+       ========================================================================== */
+    .rig-stage {
+      background-color: #060911;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 360px;
+      box-shadow: inset 0 2px 18px rgba(0, 0, 0, 0.65);
+    }
+
+    .rig-svg {
+      width: 100%;
+      height: auto;
+      max-height: 430px;
+      display: block;
+      user-select: none;
+    }
+
+    .wire-slot-hit {
+      cursor: pointer;
+    }
+
+    .wire-slot-hit:hover .slot-hover-ring {
+      opacity: 0.55;
+    }
+
+    @keyframes flowDash {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+
+    .current-flow-line {
+      stroke-dasharray: 6 8;
+      animation: flowDash 0.9s linear infinite;
+    }
+
+    .rig-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-top: 2px;
+    }
+
+    .wire-stepper {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .wire-count-readout {
+      min-width: 165px;
+      text-align: center;
+      padding: 6px 12px;
+      background-color: var(--bg-display);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+    }
+
+    .wire-count-main {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .wire-count-sub {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      display: block;
+    }
+
+    .slider-group {
+      flex: 1;
+      min-width: 200px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      background: #1c283d;
+      border: 1px solid var(--border-strong);
+      cursor: pointer;
+    }
+
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 2px solid #04131a;
+      box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.25);
+      cursor: pointer;
+    }
+
+    input[type="range"].lab-slider.amber::-webkit-slider-thumb {
+      background: var(--accent-amber);
+      border-color: #1a1002;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+    }
+
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 2px solid #04131a;
+      cursor: pointer;
+    }
+
+    input[type="range"].lab-slider.amber::-moz-range-thumb {
+      background: var(--accent-amber);
+      border-color: #1a1002;
+    }
+
+    .slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      padding: 0 4px;
+    }
+
+    /* ==========================================================================
+       7. STRUMENTAZIONE DA BANCO (ALIMENTATORE, AMPEROMETRO SERIE, VOLTMETRO PARALLELO)
+       ========================================================================== */
+    .instruments-column {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .instrument-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .instrument-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .instrument-name {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .instrument-spec {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .oled-screen {
+      background-color: var(--bg-display);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 12px 15px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      transition: border-color 180ms var(--ease-out);
+    }
+
+    .oled-screen.flash-capture {
+      border-color: var(--accent-cyan-bright);
+    }
+
+    .oled-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .oled-label {
+      font-size: 0.71rem;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .oled-range {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .oled-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      text-align: right;
+    }
+
+    .oled-value {
+      font-size: clamp(1.65rem, 2.7vw, 2.15rem);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    .oled-value.amber { color: var(--accent-amber-bright); }
+    .oled-value.cyan { color: var(--accent-cyan-bright); }
+    .oled-value.emerald { color: var(--accent-emerald-bright); }
+    .oled-value.off { color: var(--text-muted); }
+
+    .oled-unit {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .meters-dual-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .psu-controls-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .psu-switch {
+      min-height: 38px;
+      padding: 6px 12px;
+      border-radius: var(--radius-md);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 150ms, border-color 150ms, color 150ms;
+    }
+
+    .psu-switch.is-on {
+      background-color: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+
+    .psu-switch.is-off {
+      background-color: rgba(100, 116, 139, 0.15);
+      border-color: var(--border-strong);
+      color: var(--text-secondary);
+    }
+
+    .record-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 2px;
+    }
+
+    .auto-record-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      min-height: 32px;
+    }
+
+    .auto-record-label input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--accent-cyan);
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       8. SEZIONE DATI, TABELLA A 5 COLONNE & GRAFICO CONTINUO + ESTRAPOLAZIONE
+       ========================================================================== */
+    .analysis-panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .analysis-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .view-select-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.825rem;
+      color: var(--text-secondary);
+    }
+
+    .lab-select {
+      min-height: 40px;
+      padding: 6px 32px 6px 12px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+    }
+
+    .lab-select:hover {
+      border-color: var(--accent-cyan);
+    }
+
+    .series-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .series-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .series-tab {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: border-color 150ms, background-color 150ms, color 150ms;
+    }
+
+    .series-tab:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .series-tab.is-active {
+      background-color: var(--bg-panel-elevated);
+      color: var(--text-primary);
+      border-color: var(--accent-cyan);
+    }
+
+    .series-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .workspace-views {
+      display: grid;
+      grid-template-columns: minmax(360px, 1fr) minmax(0, 1.3fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .workspace-views.mode-table { grid-template-columns: 1fr; }
+    .workspace-views.mode-table .chart-section { display: none; }
+    .workspace-views.mode-chart { grid-template-columns: 1fr; }
+    .workspace-views.mode-chart .table-section { display: none; }
+
+    .sub-surface {
+      background-color: var(--bg-display);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sub-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sub-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .sub-hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* Tabella Dati */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    .data-table th {
+      text-align: left;
+      padding: 10px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    .data-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .data-table tbody tr:hover {
+      background-color: rgba(255, 255, 255, 0.025);
+    }
+
+    .data-table .col-num {
+      text-align: right;
+    }
+
+    .col-k-hidden .col-k {
+      display: none;
+    }
+
+    .col-k-cell {
+      color: var(--accent-amber-bright);
+      font-weight: 600;
+    }
+
+    .col-ks-cell {
+      color: var(--accent-emerald-bright);
+      font-weight: 600;
+    }
+
+    .row-delete-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      transition: color 140ms, background-color 140ms;
+    }
+
+    .row-delete-btn:hover {
+      color: #fda4af;
+      background-color: rgba(244, 63, 94, 0.14);
+    }
+
+    .empty-state {
+      padding: 32px 16px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+    }
+
+    .empty-state strong {
+      display: block;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .table-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 10px 12px;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      font-size: 0.79rem;
+      color: var(--text-secondary);
+    }
+
+    .table-summary strong {
+      color: var(--text-primary);
+    }
+
+    /* Grafico & Estrapolazione */
+    .chart-controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .axis-toggle {
+      display: inline-flex;
+      padding: 3px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      gap: 3px;
+    }
+
+    .axis-btn {
+      min-height: 30px;
+      padding: 4px 10px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms, color 140ms;
+    }
+
+    .axis-btn.is-active {
+      background-color: var(--bg-panel-elevated);
+      color: var(--accent-cyan-bright);
+    }
+
+    .chart-wrapper {
+      position: relative;
+      width: 100%;
+    }
+
+    .chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      cursor: crosshair;
+      user-select: none;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background-color: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      color: var(--text-primary);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      z-index: 20;
+      opacity: 0;
+      transform: translate(-50%, -115%);
+      transition: opacity 120ms ease-out;
+      white-space: nowrap;
+    }
+
+    .chart-tooltip.is-visible {
+      opacity: 1;
+    }
+
+    /* Strumento di Interpolazione & Estrapolazione Continua */
+    .probe-panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .probe-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .probe-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .probe-mode-text {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .probe-mode-text.is-interp { color: var(--accent-cyan-bright); }
+    .probe-mode-text.is-extrap { color: var(--accent-amber-bright); }
+
+    .probe-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .probe-input-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .probe-number-input {
+      width: 96px;
+      min-height: 36px;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .probe-number-input:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .probe-result {
+      flex: 1;
+      min-width: 210px;
+      padding: 7px 12px;
+      background-color: var(--bg-display);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .probe-result strong {
+      color: var(--accent-amber-bright);
+      font-size: 0.92rem;
+    }
+
+    .legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background-color: rgba(255, 255, 255, 0.02);
+    }
+
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend-eq {
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+    }
+
+    /* ==========================================================================
+       9. SCHEDA TEORIA & TOAST NON INVASIVI
+       ========================================================================== */
+    .theory-drawer {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: none;
+    }
+
+    .theory-drawer.is-open {
+      display: block;
+    }
+
+    .theory-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 18px;
+      margin-top: 12px;
+    }
+
+    .theory-block h3 {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .theory-block p {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .formula-line {
+      margin-top: 6px;
+      padding: 6px 10px;
+      background-color: var(--bg-display);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      color: var(--accent-cyan-bright);
+      display: inline-block;
+    }
+
+    .toast-region {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: min(390px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      background-color: #162033;
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      font-size: 0.84rem;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      animation: toastIn 180ms var(--ease-out);
+    }
+
+    .toast.toast-info { border-color: var(--accent-cyan); }
+    .toast.toast-warn { border-color: var(--accent-amber); }
+    .toast.toast-success { border-color: var(--accent-emerald); }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       10. RESPONSIVE (TABLET & SMARTPHONE) & RIDUZIONE MOVIMENTO
+       ========================================================================== */
+    @media (max-width: 1120px) {
+      .bench-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .workspace-views {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .section-options-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .header-inner {
+        padding: 8px 14px;
+        gap: 10px;
+      }
+
+      .brand-sep, .brand-sub {
+        display: none;
+      }
+
+      .env-telemetry {
+        gap: 12px;
+        font-size: 0.78rem;
+      }
+
+      .lab-container {
+        padding: 12px;
+        gap: 14px;
+      }
+
+      .panel, .instrument-card, .analysis-panel {
+        padding: 14px;
+      }
+
+      .btn {
+        min-height: 44px;
+      }
+
+      .rig-stage {
+        min-height: 260px;
+        padding: 6px;
+      }
+
+      .rig-controls {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .wire-stepper {
+        justify-content: space-between;
+      }
+
+      .toolbar-actions {
+        width: 100%;
+      }
+
+      .toolbar-actions .btn,
+      .view-select-wrap {
+        flex: 1;
+      }
+
+      .lab-select {
+        width: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .current-flow-line {
+        animation: none;
+      }
+      * {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+<script src="/_aistudio-iframe.js?v=659ba4cc"></script><script src="https://cdn.jsdelivr.net/npm/html2canvas-pro@2.0.4/dist/html2canvas-pro.min.js" integrity="sha384-o5pmYZiuPzDOMe4kzsNTJgIO+GR+a8k+9HFsHv+7q8aIhwuzT0fp0/T/L32ogwFE" crossorigin="anonymous"></script><style>.aistudio-hover-highlight { box-shadow: inset 0 0 0 0.5px white, inset 0 0 0 1.5px rgba(128,128,128,0.6) !important; }.aistudio-active-highlight { outline: 2px solid #87a9ff !important; outline-offset: -2px !important; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.3), inset 0 0 0 0.5px rgba(0,0,0,0.3) !important; }.aistudio-generating-blur { filter: blur(5px) grayscale(100%) brightness(28%) !important; transition: filter 0.3s ease; }#aistudio-focus-mode-tag { position: absolute; display: none; align-items: center; gap: 4px; background: #87a9ff; border-radius: 12px; z-index: 10000; padding: 8px; color: #32302c; font-family: Inter, sans-serif; font-size: 14px; font-style: normal; font-weight: 500; line-height: 21px; pointer-events: none; }#aistudio-hover-mode-tag { position: absolute; display: none; align-items: center; gap: 4px; background: rgba(128,128,128,0.6); border-radius: 12px; z-index: 10000; padding: 8px; color: white; font-family: Inter, sans-serif; font-size: 14px; font-style: normal; font-weight: 500; line-height: 21px; pointer-events: none; }.aistudio-img-icon { display: none; vertical-align: middle; pointer-events: auto; cursor: pointer; }.aistudio-img-icon.visible { display: inline-flex; }#aistudio-focus-mode-tag .aistudio-img-icon { position: relative; width: 26px; height: 26px; background: #32302c; border-radius: 6px; margin: -4px -4px -4px 0; }#aistudio-focus-mode-tag .aistudio-img-icon::before { content: ""; position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; background-color: white; -webkit-mask-image: url("https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/edit_fix_auto/default/24px.svg"); -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; mask-image: url("https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/edit_fix_auto/default/24px.svg"); mask-size: contain; mask-repeat: no-repeat; }#aistudio-hover-mode-tag .aistudio-img-icon { position: relative; width: 18px; height: 18px; margin-left: 4px; }#aistudio-hover-mode-tag .aistudio-img-icon::before { content: ""; position: absolute; top: 0; left: 0; width: 18px; height: 18px; background-color: white; -webkit-mask-image: url("https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/edit_fix_auto/default/24px.svg"); -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; mask-image: url("https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/edit_fix_auto/default/24px.svg"); mask-size: contain; mask-repeat: no-repeat; }#aistudio-focus-mode-tag .aistudio-img-icon:hover, #aistudio-hover-mode-tag .aistudio-img-icon:hover { background: #424242 !important; }#aistudio-focus-mode-tag .aistudio-img-icon:active, #aistudio-hover-mode-tag .aistudio-img-icon:active { background: #393f51 !important; }</style></head>
+<body>
+  <!-- ========================================================================
+       HEADER / BARRA TELEMETRIA AMBIENTALE
+       ======================================================================== -->
+  <header class="lab-header">
+    <div class="header-inner">
+      <div class="brand-zone">
+        <span class="brand-title">Laboratorio Kanthal</span>
+        <span class="brand-sep" aria-hidden="true">·</span>
+        <span class="brand-sub">Dal Discreto al Continuo · Seconda Legge di Ohm</span>
+      </div>
+
+      <div class="env-telemetry" aria-label="Condizioni ambientali di laboratorio">
+        <div class="env-reading">
+          <span class="env-label">Temp.</span>
+          <span id="env-temp" class="env-value tabular">21.4 °C</span>
+        </div>
+        <span class="env-divider" aria-hidden="true"></span>
+        <div class="env-reading">
+          <span class="env-label">Pressione</span>
+          <span id="env-pressure" class="env-value tabular">1013.2 hPa</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-toggle-theory" type="button" class="btn btn-ghost btn-sm" aria-expanded="false">
+          Note Teoriche
+        </button>
+        <button id="btn-export-html" type="button" class="btn btn-secondary btn-sm" title="Scarica una copia standalone offline in un singolo file HTML">
+          Salva .HTML
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="lab-container">
+    <!-- Scheda Teoria Espandibile -->
+    <section id="theory-drawer" class="theory-drawer" aria-label="Riferimento teorico">
+      <div class="panel-header">
+        <h2 class="panel-title">Modello Fisico · Dalla Molteplicità dei Fili alla Sezione Continua</h2>
+        <button id="btn-close-theory" type="button" class="btn btn-ghost btn-sm">Chiudi</button>
+      </div>
+      <div class="theory-grid">
+        <div class="theory-block">
+          <h3>1. Legge di Scala della Sezione (S₀)</h3>
+          <p>Il filo di riferimento ha lunghezza <strong>L = 50 cm</strong>, sezione <strong>S_base = 0,12 mm²</strong> e resistenza <strong>R_base = 50 Ω</strong>. Variando la sezione S₀ del singolo filo, la resistenza scala inversamente:</p>
+          <span class="formula-line tabular">R₀ = 50 Ω × (0,12 / S₀)</span>
+        </div>
+        <div class="theory-block">
+          <h3>2. Parallelo a Scala e Sezione Totale</h3>
+          <p>Collegando <strong>N</strong> fili orizzontali in parallelo sui montanti isolanti tramite ponticelli, le sezioni si sommano: <strong>S_tot = N × S₀</strong> e la resistenza equivalente scende a:</p>
+          <span class="formula-line tabular">R_eq = R₀ / N = 50 Ω × (0,12 / S_tot)</span>
+        </div>
+        <div class="theory-block">
+          <h3>3. Proporzionalità Diretta I(S_tot)</h3>
+          <p>L'amperometro in serie al ramo F1 misura la corrente totale mentre il voltmetro in parallelo controlla la tensione ai capi del parallelo:</p>
+          <span class="formula-line tabular">I = K_N · N = K_S · S_tot</span>
+        </div>
+        <div class="theory-block">
+          <h3>4. Invarianza di K_S (Materiale)</h3>
+          <p>Cambiando S₀ a parità di V, <strong>K_N</strong> cambia perché ogni filo porta più corrente, mentre <strong>K_S = I / S_tot</strong> resta invariante poiché dipende solo da conducibilità σ e campo E = V / L:</p>
+          <span class="formula-line tabular">K_S = σ · (V / L) [mA/mm²]</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SEZIONE SUPERIORE: BANCO DA LABORATORIO REALE + STRUMENTAZIONE
+         ====================================================================== -->
+    <section class="bench-grid" aria-label="Banco da laboratorio e strumentazione">
+      <!-- Banco di Prova Visivo -->
+      <article class="panel">
+        <div class="panel-header">
+          <h1 class="panel-title">Banco di Analisi · Telaio a Scala con Montanti Isolanti</h1>
+          <div id="rig-header-meta" class="panel-meta tabular">
+            <span>Kanthal</span>
+            <span aria-hidden="true">·</span>
+            <span>L = 50 cm</span>
+            <span aria-hidden="true">·</span>
+            <span id="meta-r0">R₀ = 50,0 Ω</span>
+            <span aria-hidden="true">·</span>
+            <span id="meta-req">R_eq = 50,0 Ω</span>
+          </div>
+        </div>
+
+        <!-- Selettore Sezione Singolo Cavo S₀ (bloccato quando ci sono dati in tabella) -->
+        <div class="section-selector-bar">
+          <div class="section-selector-top">
+            <span class="section-selector-title">Sezione singolo filo S₀ (mm²)</span>
+            <span id="section-lock-note" class="section-lock-note" title="Puoi variare la sezione solo ad esperimento azzerato">
+              <span id="section-lock-icon" aria-hidden="true">🔓</span>
+              <span id="section-lock-text">Modificabile prima di iniziare le misure</span>
+            </span>
+          </div>
+          <div id="section-options-grid" class="section-options-grid" role="group" aria-label="Seleziona sezione singolo filo in mm²"></div>
+        </div>
+
+        <!-- Schema Circuitale Reale SVG (Montanti isolanti, fili orizzontali F1..F10, ponticelli blu, Amperometro in serie, Voltmetro in parallelo) -->
+        <div class="rig-stage">
+          <svg id="rig-svg" class="rig-svg" viewBox="0 0 820 420" role="img" aria-label="Banco da laboratorio con alimentatore DC, amperometro in serie su F1, voltmetro in parallelo su F1, montanti isolanti e ponticelli blu"></svg>
+        </div>
+
+        <!-- Controlli Numero Fili e Sezione Equivalente -->
+        <div class="rig-controls">
+          <div class="wire-stepper">
+            <button id="btn-wire-minus" type="button" class="btn btn-secondary btn-icon" aria-label="Rimuovi un filo">−</button>
+            <div class="wire-count-readout tabular">
+              <span id="wire-count-text" class="wire-count-main">1 filo</span>
+              <span id="wire-req-text" class="wire-count-sub">S_tot: 0,12 mm² · R_eq: 50,0 Ω</span>
+            </div>
+            <button id="btn-wire-plus" type="button" class="btn btn-secondary btn-icon" aria-label="Aggiungi un filo">+</button>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="slider-wires">Fili orizzontali ponticellati (N)</label>
+              <span id="slider-wires-val" class="tabular">N = 1 / 10 · S_tot = 0,12 mm²</span>
+            </div>
+            <input id="slider-wires" class="lab-slider" type="range" min="1" max="10" step="1" value="1">
+            <div class="slider-ticks tabular" aria-hidden="true">
+              <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Colonna Strumentazione da Banco -->
+      <div class="instruments-column">
+        <!-- Alimentatore DC Regolabile -->
+        <section class="instrument-card" aria-label="Alimentatore DC Regolabile">
+          <div class="instrument-top">
+            <div>
+              <h2 class="instrument-name">Alimentatore DC Stabilizzato</h2>
+              <p class="instrument-spec">Uscita regolabile 1,0 V – 12,0 V · Passo 0,5 V</p>
+            </div>
+            <button id="btn-psu-power" type="button" class="psu-switch is-on" aria-pressed="true">
+              <span id="psu-power-label">● OUTPUT ON</span>
+            </button>
+          </div>
+
+          <div class="oled-screen" aria-live="polite">
+            <div class="oled-meta">
+              <span class="oled-label">TENSIONE IMPOSTATA (V)</span>
+              <span id="psu-status-sub" class="oled-range tabular">Carico attivo · S_tot = 0,12 mm²</span>
+            </div>
+            <div class="oled-readout tabular">
+              <span id="psu-voltage-display" class="oled-value amber">5.0</span>
+              <span class="oled-unit">V</span>
+            </div>
+          </div>
+
+          <div class="psu-controls-row">
+            <button id="btn-volt-minus" type="button" class="btn btn-secondary btn-sm">− 0,5 V</button>
+            <div class="slider-group" style="min-width: 140px;">
+              <input id="slider-voltage" class="lab-slider amber" type="range" min="1" max="12" step="0.5" value="5" aria-label="Regolazione tensione in Volt">
+            </div>
+            <button id="btn-volt-plus" type="button" class="btn btn-secondary btn-sm">+ 0,5 V</button>
+          </div>
+        </section>
+
+        <!-- Amperometro (in SERIE) + Voltmetro (in PARALLELO) -->
+        <section class="instrument-card" style="flex: 1; justify-content: space-between;" aria-label="Strumenti di misura da banco">
+          <div class="meters-dual-grid">
+            <!-- Amperometro in serie -->
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div class="instrument-top">
+                <div>
+                  <h2 class="instrument-name">Amperometro (in Serie sul Polo +)</h2>
+                  <p class="instrument-spec">Auto-Range reale · mA (&lt; 1000 mA) / A (≥ 1000 mA)</p>
+                </div>
+                <button id="btn-resample" type="button" class="btn btn-ghost btn-sm" title="Ripeti lettura istantanea con tolleranza strumentale">
+                  Nuova Lettura
+                </button>
+              </div>
+
+              <div id="ammeter-screen" class="oled-screen" aria-live="polite">
+                <div class="oled-meta">
+                  <span class="oled-label">CORRENTE TOTALE (I)</span>
+                  <span id="ammeter-range-badge" class="oled-range tabular">SCALA: mA (0 – 999.9)</span>
+                </div>
+                <div class="oled-readout tabular">
+                  <span id="ammeter-value-display" class="oled-value cyan">100.2</span>
+                  <span id="ammeter-unit-display" class="oled-unit">mA</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Voltmetro in parallelo -->
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div class="instrument-top">
+                <div>
+                  <h2 class="instrument-name">Voltmetro (in Parallelo su F1)</h2>
+                  <p class="instrument-spec">Puntali diretti sui morsetti SX e DX di F1</p>
+                </div>
+              </div>
+
+              <div class="oled-screen" aria-live="polite">
+                <div class="oled-meta">
+                  <span class="oled-label">TENSIONE AI CAPI DEI FILI</span>
+                  <span id="voltmeter-status-badge" class="oled-range tabular">INSERZIONE: PARALLELO</span>
+                </div>
+                <div class="oled-readout tabular">
+                  <span id="voltmeter-value-display" class="oled-value emerald">5.00</span>
+                  <span class="oled-unit">V</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="record-bar">
+            <button id="btn-record-point" type="button" class="btn btn-primary" style="width: 100%; min-height: 46px; font-size: 0.92rem;">
+              Registra Misura in Tabella
+            </button>
+            <label class="auto-record-label">
+              <input id="chk-auto-record" type="checkbox">
+              <span>Registra automaticamente quando aggiungo o rimuovo un filo</span>
+            </label>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SEZIONE INFERIORE: TABELLA DATI SPERIMENTALI & GRAFICO CONTINUO
+         ====================================================================== -->
+    <section class="analysis-panel" aria-label="Raccolta dati e analisi grafica">
+      <div class="analysis-toolbar">
+        <div class="toolbar-left">
+          <h2 class="panel-title">Raccolta Dati e Analisi Dal Discreto al Continuo</h2>
+          <div class="view-select-wrap">
+            <label for="select-view-mode">Vista:</label>
+            <select id="select-view-mode" class="lab-select">
+              <option value="both">Affiancate (Tabella + Grafico)</option>
+              <option value="table">Solo Tabella Dati</option>
+              <option value="chart">Solo Grafico a Dispersione</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="toolbar-actions">
+          <button id="btn-interpolate" type="button" class="btn btn-amber" aria-pressed="false">
+            Interpola (Retta di regressione)
+          </button>
+          <button id="btn-new-series" type="button" class="btn btn-secondary">
+            Nuova Serie
+          </button>
+          <button id="btn-export-csv" type="button" class="btn btn-ghost">
+            Esporta CSV
+          </button>
+          <button id="btn-reset-data" type="button" class="btn btn-danger-outline">
+            Svuota Dati
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra delle Serie Sperimentali -->
+      <div class="series-bar">
+        <div id="series-tabs" class="series-tabs" role="tablist" aria-label="Serie di misure registrate"></div>
+        <div id="series-info" class="panel-meta tabular"></div>
+      </div>
+
+      <!-- Contenitore Viste (Tabella + Grafico) -->
+      <div id="workspace-views" class="workspace-views">
+        <!-- Tabella Dati Sperimentali -->
+        <div id="table-section" class="sub-surface table-section col-k-hidden">
+          <div class="sub-header">
+            <h3 class="sub-title">Tabella Dati Sperimentali</h3>
+            <span id="table-k-status" class="sub-hint">Attiva "Interpola" per sbloccare K_N e K_S</span>
+          </div>
+
+          <div id="table-empty" class="empty-state">
+            <strong>Nessuna misura registrata in questa serie</strong>
+            Scegli la sezione S₀, imposta N sul banco di prova e premi "Registra Misura in Tabella".
+          </div>
+
+          <div id="table-scroll" class="table-scroll" style="display: none;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>N. Cavi (N)</th>
+                  <th class="col-num">Sezione Tot. S_tot (mm²)</th>
+                  <th class="col-num">Corrente I (mA / A)</th>
+                  <th class="col-num col-k">K_N (mA/cavo)</th>
+                  <th class="col-num col-k">K_S (mA/mm²)</th>
+                  <th style="width: 40px;" aria-label="Azioni riga"></th>
+                </tr>
+              </thead>
+              <tbody id="table-body"></tbody>
+            </table>
+          </div>
+
+          <div id="table-summary" class="table-summary tabular" style="display: none;"></div>
+        </div>
+
+        <!-- Grafico a Dispersione Continuo + Estrapolazione Interattiva -->
+        <div id="chart-section" class="sub-surface chart-section">
+          <div class="chart-controls-row">
+            <div>
+              <h3 id="chart-title" class="sub-title">Grafico Continuo · Corrente I in funzione di S_tot (mm²)</h3>
+              <span id="chart-hint" class="sub-hint">Muovi il cursore sul grafico o usa il calcolatore di estrapolazione</span>
+            </div>
+            <div class="axis-toggle" role="group" aria-label="Variabile asse X del grafico">
+              <button id="btn-axis-s" type="button" class="axis-btn is-active" aria-pressed="true">Asse X: Sezione S_tot (mm²)</button>
+              <button id="btn-axis-n" type="button" class="axis-btn" aria-pressed="false">Asse X: N. Cavi (N)</button>
+            </div>
+          </div>
+
+          <div class="chart-wrapper">
+            <svg id="chart-svg" class="chart-svg" viewBox="0 0 680 390" role="img" aria-label="Grafico a dispersione continuo corrente I in funzione della sezione totale o del numero di cavi"></svg>
+            <div id="chart-tooltip" class="chart-tooltip tabular" role="status"></div>
+          </div>
+
+          <!-- Strumento Interattivo di Interpolazione / Estrapolazione -->
+          <div class="probe-panel" aria-label="Strumento di interpolazione ed estrapolazione sulla retta">
+            <div class="probe-header">
+              <span class="probe-title">Interpolazione &amp; Estrapolazione sulla Retta</span>
+              <span id="probe-mode-badge" class="probe-mode-text">Attiva "Interpola" e raccogli misure per abilitare il mirino</span>
+            </div>
+            <div class="probe-controls">
+              <label class="probe-input-wrap" for="input-probe-x">
+                <span id="probe-input-label">Calcola I per sezione S =</span>
+                <input id="input-probe-x" class="probe-number-input" type="number" step="0.01" min="0" placeholder="0.50" disabled="">
+                <span id="probe-input-unit" class="tabular">mm²</span>
+              </label>
+              <div id="probe-result" class="probe-result tabular">
+                <span>Corrente stimata:</span>
+                <strong id="probe-result-val">—</strong>
+              </div>
+            </div>
+          </div>
+
+          <div id="chart-legend" class="legend-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Regione Notifiche Toast non invasive -->
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    /* ========================================================================
+       LABORATORIO VIRTUALE KANTHAL — DAL DISCRETO AL CONTINUO
+       Singolo file HTML5 + CSS3 + Vanilla JS (SVG nativo, zero dipendenze)
+       ======================================================================== */
+    (function () {
+      'use strict';
+
+      // Cattura lo snapshot HTML iniziale prima del popolamento dinamico per "Salva .HTML"
+      const CLEAN_INITIAL_DOCUMENT = (() => {
+        const clone = document.documentElement.cloneNode(true);
+        clone.querySelectorAll('script[src*="/@vite"], script[src*="vite"]').forEach((el) => el.remove());
+        return '<!DOCTYPE html>\n' + clone.outerHTML;
+      })();
+
+      // ======================================================================
+      // COSTANTI FISICHE E SEZIONI STANDARDIZZATE
+      // ======================================================================
+      const WIRE_LENGTH_CM = 50;
+      const BASE_SECTION_MM2 = 0.12;
+      const BASE_RESISTANCE_OHM = 50.0;
+      const SECTION_OPTIONS = [0.08, 0.12, 0.25, 0.65, 0.75, 1.00, 1.50];
+
+      const MAX_WIRES = 10;
+      const MIN_WIRES = 1;
+      const MIN_VOLTAGE = 1.0;
+      const MAX_VOLTAGE = 12.0;
+
+      const SERIES_COLORS = [
+        '#06b6d4', // Cyan
+        '#f59e0b', // Amber
+        '#10b981', // Emerald
+        '#a78bfa', // Violet
+        '#fb7185', // Rose
+        '#38bdf8'  // Sky
+      ];
+
+      // ======================================================================
+      // STATO DELL'APPLICAZIONE
+      // ======================================================================
+      const state = {
+        sectionMm2: 0.12,
+        wires: 1,
+        voltage: 5.0,
+        psuOn: true,
+        autoRecord: false,
+        interpolateActive: false,
+        viewMode: 'both',
+        chartXAxis: 'section', // 'section' | 'wires'
+
+        // Valore corrente del mirino di interpolazione/estrapolazione (null se inattivo)
+        probeXValue: null,
+
+        resetArmed: false,
+        resetTimer: null,
+
+        // Resistenze reali dei 10 fili (tolleranza ±1.5%)
+        wireResistances: [],
+        currentSample: null,
+        measuredBusVoltage: 5.0,
+
+        // Telemetria ambientale
+        ambientTemp: 21.4,
+        ambientPressure: 1013.2,
+
+        // Serie sperimentali:
+        // [{ id, num, name, voltage, sectionMm2, color, points: [{ id, n, sTot, valueMa, displayStr, unit }] }]
+        seriesList: [],
+        activeSeriesId: null,
+        nextSeriesNum: 1
+      };
+
+      // ======================================================================
+      // FUNZIONI FISICHE, FORMATTAZIONE E STATISTICA
+      // ======================================================================
+      function fmtIt(num, decimals = 2) {
+        return num.toFixed(decimals).replace('.', ',');
+      }
+
+      function getNominalWireResistance(sectionMm2 = state.sectionMm2) {
+        // R_0 = 50 Ω * (0.12 / S_0)
+        return BASE_RESISTANCE_OHM * (BASE_SECTION_MM2 / sectionMm2);
+      }
+
+      function randomGaussian() {
+        let u = 0;
+        let v = 0;
+        while (u === 0) u = Math.random();
+        while (v === 0) v = Math.random();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      }
+
+      function clamp(val, min, max) {
+        return Math.min(max, Math.max(min, val));
+      }
+
+      function sampleWireResistance(sectionMm2 = state.sectionMm2) {
+        const rNominal = getNominalWireResistance(sectionMm2);
+        const toleranceFraction = clamp(randomGaussian() * 0.0075, -0.015, 0.015);
+        return rNominal * (1 + toleranceFraction);
+      }
+
+      function initWirePool() {
+        state.wireResistances = [];
+        for (let i = 0; i < MAX_WIRES; i++) {
+          state.wireResistances.push(sampleWireResistance(state.sectionMm2));
+        }
+      }
+
+      function getRealEquivalentResistance(n) {
+        let sumConductance = 0;
+        for (let i = 0; i < n; i++) {
+          sumConductance += 1 / state.wireResistances[i];
+        }
+        return 1 / sumConductance;
+      }
+
+      /**
+       * Simula la lettura reale dell'amperometro Auto-Range e del voltmetro in parallelo
+       */
+      function measureInstruments() {
+        if (!state.psuOn || state.voltage <= 0) {
+          state.measuredBusVoltage = 0;
+          return {
+            valueMa: 0,
+            displayValue: '0.0',
+            unit: 'mA',
+            displayStr: '0.0 mA',
+            rangeLabel: 'SCALA: mA (0 – 999.9)'
+          };
+        }
+
+        // Voltmetro ai capi delle busbar: lieve micro-fluttuazione realistica (±0.01 V)
+        const vJitter = (Math.floor(Math.random() * 3) - 1) * 0.01;
+        state.measuredBusVoltage = Math.max(0, state.voltage + vJitter);
+
+        const rEqReal = getRealEquivalentResistance(state.wires);
+        const idealCurrentMa = (state.voltage / rEqReal) * 1000;
+
+        // Errore casuale realistico di lettura/contatto (~±1.5% complessivo con tolleranza filo)
+        const contactNoise = clamp(randomGaussian() * 0.0045, -0.012, 0.012);
+        const noisyMa = idealCurrentMa * (1 + contactNoise);
+
+        if (noisyMa < 999.95) {
+          const digitOffset = (Math.floor(Math.random() * 3) - 1) * 0.1;
+          const roundedMa = Math.max(0, Math.round(noisyMa * 10) / 10 + digitOffset);
+          const finalMa = Math.round(roundedMa * 10) / 10;
+
+          if (finalMa >= 1000.0) {
+            const valA = Math.round((finalMa / 1000) * 1000) / 1000;
+            return {
+              valueMa: valA * 1000,
+              displayValue: valA.toFixed(3),
+              unit: 'A',
+              displayStr: `${valA.toFixed(3)} A`,
+              rangeLabel: 'SCALA: A (≥ 1.000 A)'
+            };
+          }
+
+          return {
+            valueMa: finalMa,
+            displayValue: finalMa.toFixed(1),
+            unit: 'mA',
+            displayStr: `${finalMa.toFixed(1)} mA`,
+            rangeLabel: 'SCALA: mA (0 – 999.9)'
+          };
+        } else {
+          const rawA = noisyMa / 1000;
+          const digitOffsetA = (Math.floor(Math.random() * 3) - 1) * 0.001;
+          const finalA = Math.max(1.0, Math.round(rawA * 1000) / 1000 + digitOffsetA);
+          const formattedA = Math.round(finalA * 1000) / 1000;
+          return {
+            valueMa: formattedA * 1000,
+            displayValue: formattedA.toFixed(3),
+            unit: 'A',
+            displayStr: `${formattedA.toFixed(3)} A`,
+            rangeLabel: 'SCALA: A (≥ 1.000 A)'
+          };
+        }
+      }
+
+      /**
+       * Regressione lineare passante per l'origine: y = slope * x
+       */
+      function computeOriginRegression(points, xKey = 'sTot') {
+        if (!points || points.length === 0) return null;
+        let sumXY = 0;
+        let sumX2 = 0;
+        let sumY = 0;
+
+        for (const p of points) {
+          const x = xKey === 'sTot' ? p.sTot : p.n;
+          sumXY += x * p.valueMa;
+          sumX2 += x * x;
+          sumY += p.valueMa;
+        }
+
+        if (sumX2 === 0) return null;
+        const slope = sumXY / sumX2;
+
+        const meanY = sumY / points.length;
+        let ssRes = 0;
+        let ssTot = 0;
+        for (const p of points) {
+          const x = xKey === 'sTot' ? p.sTot : p.n;
+          const pred = slope * x;
+          ssRes += (p.valueMa - pred) ** 2;
+          ssTot += (p.valueMa - meanY) ** 2;
+        }
+
+        const r2 = points.length >= 2 && ssTot > 0 ? Math.max(0, 1 - ssRes / ssTot) : 1;
+        return { slope, r2 };
+      }
+
+      function hasAnyRecordedMeasurements() {
+        return state.seriesList.some((s) => s.points.length > 0);
+      }
+
+      // ======================================================================
+      // GESTIONE SERIE
+      // ======================================================================
+      function createNewSeries(voltage) {
+        const num = state.nextSeriesNum++;
+        const color = SERIES_COLORS[(num - 1) % SERIES_COLORS.length];
+        const series = {
+          id: `series-${num}-${Date.now()}`,
+          num,
+          name: `Serie ${num}`,
+          voltage: Number(voltage.toFixed(1)),
+          sectionMm2: state.sectionMm2,
+          color,
+          points: []
+        };
+        state.seriesList.push(series);
+        state.activeSeriesId = series.id;
+        return series;
+      }
+
+      function getActiveSeries() {
+        return state.seriesList.find((s) => s.id === state.activeSeriesId) || null;
+      }
+
+      // ======================================================================
+      // RIFERIMENTI DOM
+      // ======================================================================
+      const dom = {
+        envTemp: document.getElementById('env-temp'),
+        envPressure: document.getElementById('env-pressure'),
+        btnToggleTheory: document.getElementById('btn-toggle-theory'),
+        btnCloseTheory: document.getElementById('btn-close-theory'),
+        theoryDrawer: document.getElementById('theory-drawer'),
+        btnExportHtml: document.getElementById('btn-export-html'),
+
+        metaR0: document.getElementById('meta-r0'),
+        metaReq: document.getElementById('meta-req'),
+        sectionLockNote: document.getElementById('section-lock-note'),
+        sectionLockIcon: document.getElementById('section-lock-icon'),
+        sectionLockText: document.getElementById('section-lock-text'),
+        sectionOptionsGrid: document.getElementById('section-options-grid'),
+
+        rigSvg: document.getElementById('rig-svg'),
+        btnWireMinus: document.getElementById('btn-wire-minus'),
+        btnWirePlus: document.getElementById('btn-wire-plus'),
+        wireCountText: document.getElementById('wire-count-text'),
+        wireReqText: document.getElementById('wire-req-text'),
+        sliderWires: document.getElementById('slider-wires'),
+        sliderWiresVal: document.getElementById('slider-wires-val'),
+
+        btnPsuPower: document.getElementById('btn-psu-power'),
+        psuPowerLabel: document.getElementById('psu-power-label'),
+        psuStatusSub: document.getElementById('psu-status-sub'),
+        psuVoltageDisplay: document.getElementById('psu-voltage-display'),
+        btnVoltMinus: document.getElementById('btn-volt-minus'),
+        btnVoltPlus: document.getElementById('btn-volt-plus'),
+        sliderVoltage: document.getElementById('slider-voltage'),
+
+        btnResample: document.getElementById('btn-resample'),
+        ammeterScreen: document.getElementById('ammeter-screen'),
+        ammeterRangeBadge: document.getElementById('ammeter-range-badge'),
+        ammeterValueDisplay: document.getElementById('ammeter-value-display'),
+        ammeterUnitDisplay: document.getElementById('ammeter-unit-display'),
+        voltmeterValueDisplay: document.getElementById('voltmeter-value-display'),
+        btnRecordPoint: document.getElementById('btn-record-point'),
+        chkAutoRecord: document.getElementById('chk-auto-record'),
+
+        selectViewMode: document.getElementById('select-view-mode'),
+        btnInterpolate: document.getElementById('btn-interpolate'),
+        btnNewSeries: document.getElementById('btn-new-series'),
+        btnExportCsv: document.getElementById('btn-export-csv'),
+        btnResetData: document.getElementById('btn-reset-data'),
+
+        seriesTabs: document.getElementById('series-tabs'),
+        seriesInfo: document.getElementById('series-info'),
+        workspaceViews: document.getElementById('workspace-views'),
+        tableSection: document.getElementById('table-section'),
+        tableKStatus: document.getElementById('table-k-status'),
+        tableEmpty: document.getElementById('table-empty'),
+        tableScroll: document.getElementById('table-scroll'),
+        tableBody: document.getElementById('table-body'),
+        tableSummary: document.getElementById('table-summary'),
+
+        chartTitle: document.getElementById('chart-title'),
+        btnAxisS: document.getElementById('btn-axis-s'),
+        btnAxisN: document.getElementById('btn-axis-n'),
+        chartSvg: document.getElementById('chart-svg'),
+        chartTooltip: document.getElementById('chart-tooltip'),
+        chartLegend: document.getElementById('chart-legend'),
+
+        probeModeBadge: document.getElementById('probe-mode-badge'),
+        probeInputLabel: document.getElementById('probe-input-label'),
+        inputProbeX: document.getElementById('input-probe-x'),
+        probeInputUnit: document.getElementById('probe-input-unit'),
+        probeResultVal: document.getElementById('probe-result-val'),
+
+        toastRegion: document.getElementById('toast-region')
+      };
+
+      // ======================================================================
+      // TOAST NON INVASIVI
+      // ======================================================================
+      function showToast(message, type = 'info', duration = 3200) {
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        toast.textContent = message;
+        dom.toastRegion.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          toast.style.transition = 'opacity 160ms ease, transform 160ms ease';
+          setTimeout(() => toast.remove(), 180);
+        }, duration);
+      }
+
+      // ======================================================================
+      // SELETTORE SEZIONE S₀ CON BLOCCO
+      // ======================================================================
+      function renderSectionSelector() {
+        const isLocked = hasAnyRecordedMeasurements();
+        dom.sectionOptionsGrid.innerHTML = '';
+
+        if (isLocked) {
+          dom.sectionLockNote.classList.add('is-locked');
+          dom.sectionLockIcon.textContent = '🔒';
+          dom.sectionLockText.textContent = "Azzera l'esperimento per cambiare sezione";
+          dom.sectionLockNote.title = "Azzera l'esperimento per cambiare sezione";
+        } else {
+          dom.sectionLockNote.classList.remove('is-locked');
+          dom.sectionLockIcon.textContent = '🔓';
+          dom.sectionLockText.textContent = 'Seleziona la sezione prima di registrare misure';
+          dom.sectionLockNote.title = 'Puoi variare la sezione S₀ solo prima di registrare dati';
+        }
+
+        for (const s0 of SECTION_OPTIONS) {
+          const r0 = getNominalWireResistance(s0);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = Math.abs(state.sectionMm2 - s0) < 0.001;
+          btn.className = `section-btn ${isActive ? 'is-active' : ''}`;
+          btn.disabled = isLocked;
+          if (isLocked) {
+            btn.title = "Azzera l'esperimento per cambiare sezione";
+          } else {
+            btn.title = `Sezione ${fmtIt(s0, 2)} mm² · R₀ = ${fmtIt(r0, 1)} Ω`;
+          }
+
+          const main = document.createElement('span');
+          main.textContent = fmtIt(s0, 2);
+          const sub = document.createElement('span');
+          sub.className = 'section-btn-sub';
+          sub.textContent = `${r0 >= 10 ? r0.toFixed(1) : r0.toFixed(2)} Ω`;
+
+          btn.appendChild(main);
+          btn.appendChild(sub);
+          btn.addEventListener('click', () => setWireSection(s0));
+          dom.sectionOptionsGrid.appendChild(btn);
+        }
+      }
+
+      // ======================================================================
+      // BANCO DA LABORATORIO REALE & SCHEMA CIRCUITALE SVG
+      // ======================================================================
+      function renderRigSvg() {
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = dom.rigSvg;
+        svg.innerHTML = '';
+
+        function el(tag, attrs = {}, parent = svg) {
+          const node = document.createElementNS(svgNS, tag);
+          for (const [k, v] of Object.entries(attrs)) {
+            node.setAttribute(k, String(v));
+          }
+          parent.appendChild(node);
+          return node;
+        }
+
+        const isPowered = state.psuOn && state.voltage > 0;
+        const r0Nominal = getNominalWireResistance(state.sectionMm2);
+        // Potenza dissipata per singolo filo normalizzata rispetto a 15 W max per bagliore visivo realistico
+        const pWire = isPowered ? (state.voltage ** 2) / r0Nominal : 0;
+        const glowIntensity = isPowered ? clamp(Math.sqrt(pWire / 18), 0.14, 1.0) : 0;
+        const flowDuration = isPowered ? clamp(1.7 - (state.voltage / MAX_VOLTAGE) * 1.15, 0.35, 1.75) : 0;
+
+        // Spessore grafico proporzionale al diametro sqrt(S_0)
+        const wireStrokePx = clamp(2.1 * Math.sqrt(state.sectionMm2 / BASE_SECTION_MM2), 1.6, 6.2);
+
+        // Definizioni grafiche
+        const defs = el('defs');
+
+        // Pattern griglia millimetrata strumentale + pannello forato da banco elettronico
+        const pegPattern = el('pattern', { id: 'pegboardPattern', width: 24, height: 24, patternUnits: 'userSpaceOnUse' }, defs);
+        el('path', { d: 'M 24 0 L 0 0 0 24', fill: 'none', stroke: '#0f1727', 'stroke-width': 0.8 }, pegPattern);
+        el('circle', { cx: 12, cy: 12, r: 1.15, fill: '#1a2740' }, pegPattern);
+
+        // Ombra realistica apparecchiature
+        const dropShadow = el('filter', { id: 'rackShadow', x: '-10%', y: '-10%', width: '125%', height: '130%' }, defs);
+        el('feDropShadow', { dx: 0, dy: 4, stdDeviation: 4, 'flood-color': '#000000', 'flood-opacity': '0.55' }, dropShadow);
+
+        // Bagliore termico Kanthal (orientamento orizzontale)
+        const glowFilter = el('filter', { id: 'thermalGlow', x: '-10%', y: '-80%', width: '120%', height: '260%' }, defs);
+        el('feGaussianBlur', { stdDeviation: '3.4', result: 'blur' }, glowFilter);
+        const merge = el('feMerge', {}, glowFilter);
+        el('feMergeNode', { in: 'blur' }, merge);
+        el('feMergeNode', { in: 'SourceGraphic' }, merge);
+
+        // Pannello base del banco di analisi elettronica
+        el('rect', {
+          x: 12, y: 12, width: 796, height: 396, rx: 12,
+          fill: '#080d17', stroke: '#1f2d42', 'stroke-width': 1.4
+        });
+        el('rect', {
+          x: 20, y: 20, width: 780, height: 380, rx: 8,
+          fill: 'url(#pegboardPattern)', opacity: 0.95
+        });
+
+        // Viti esagonali ai quattro angoli del pannello
+        [[26, 26], [794, 26], [26, 394], [794, 394]].forEach(([sx, sy]) => {
+          el('circle', { cx: sx, cy: sy, r: 4.5, fill: '#1e293b', stroke: '#475569', 'stroke-width': 1 });
+          el('line', { x1: sx - 2.5, y1: sy - 1.5, x2: sx + 2.5, y2: sy + 1.5, stroke: '#090d16', 'stroke-width': 1.2 });
+        });
+
+        // Coordinate chiave del telaio a scala orizzontale
+        const xLeftSocket = 282;
+        const xRightSocket = 546;
+        const startY = 122;
+        const stepY = 26;
+        const yF1 = startY; // Morsetti principali F1 (in alto)
+
+        // ====================================================================
+        // 1. MODULO RACK SINISTRA: ALIMENTATORE DC STABILIZZATO
+        // ====================================================================
+        const psuG = el('g', { filter: 'url(#rackShadow)' });
+        el('rect', { x: 28, y: 146, width: 152, height: 168, rx: 8, fill: '#111929', stroke: isPowered ? '#d97706' : '#334155', 'stroke-width': 1.5 }, psuG);
+        el('rect', { x: 38, y: 156, width: 132, height: 22, rx: 4, fill: '#172236' }, psuG);
+        const psuHdr = el('text', { x: 104, y: 171, 'text-anchor': 'middle', fill: '#cbd5e1', 'font-size': 10, 'font-weight': 700, 'font-family': 'sans-serif' }, psuG);
+        psuHdr.textContent = 'ALIMENTATORE DC';
+
+        el('rect', { x: 40, y: 186, width: 128, height: 46, rx: 5, fill: '#05080f', stroke: '#293952', 'stroke-width': 1 }, psuG);
+        const psuValTxt = el('text', { x: 104, y: 216, 'text-anchor': 'middle', fill: isPowered ? '#fbbf24' : '#64748b', 'font-size': 19, 'font-weight': 700, 'font-family': 'monospace' }, psuG);
+        psuValTxt.textContent = isPowered ? `${state.voltage.toFixed(1)} V` : 'OFF';
+
+        // Boccole a banana + (rosso) e - (nero)
+        const psuPlusX = 154;
+        const psuPlusY = 250;
+        const psuMinusX = 154;
+        const psuMinusY = 288;
+
+        el('circle', { cx: psuPlusX, cy: psuPlusY, r: 8.5, fill: '#7f1d1d', stroke: '#ef4444', 'stroke-width': 2 }, psuG);
+        el('circle', { cx: psuPlusX, cy: psuPlusY, r: 3.8, fill: '#090d16' }, psuG);
+        const plusLbl = el('text', { x: 136, y: psuPlusY + 4, 'text-anchor': 'end', fill: '#f87171', 'font-size': 10.5, 'font-weight': 700, 'font-family': 'monospace' }, psuG);
+        plusLbl.textContent = '+ OUT';
+
+        el('circle', { cx: psuMinusX, cy: psuMinusY, r: 8.5, fill: '#0f172a', stroke: '#94a3b8', 'stroke-width': 2 }, psuG);
+        el('circle', { cx: psuMinusX, cy: psuMinusY, r: 3.8, fill: '#05080f' }, psuG);
+        const minusLbl = el('text', { x: 136, y: psuMinusY + 4, 'text-anchor': 'end', fill: '#cbd5e1', 'font-size': 10.5, 'font-weight': 700, 'font-family': 'monospace' }, psuG);
+        minusLbl.textContent = '− GND';
+
+        // ====================================================================
+        // 2. MODULO RACK ALTO: AMPEROMETRO IN SERIE SUL RAMO POSITIVO -> F1 SX
+        // ====================================================================
+        const ampG = el('g', { filter: 'url(#rackShadow)' });
+        el('rect', { x: 112, y: 24, width: 168, height: 54, rx: 8, fill: '#111929', stroke: isPowered ? '#06b6d4' : '#334155', 'stroke-width': 1.5 }, ampG);
+        const ampHdr = el('text', { x: 196, y: 40, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': 9.5, 'font-weight': 700, 'font-family': 'sans-serif' }, ampG);
+        ampHdr.textContent = 'AMPEROMETRO (IN SERIE)';
+        el('rect', { x: 128, y: 46, width: 136, height: 26, rx: 4, fill: '#05080f', stroke: '#253650', 'stroke-width': 1 }, ampG);
+        const ampTxt = el('text', {
+          id: 'rig-amp-text', x: 196, y: 64, 'text-anchor': 'middle',
+          fill: isPowered ? '#22d3ee' : '#64748b', 'font-size': 13.5, 'font-weight': 700, 'font-family': 'monospace'
+        }, ampG);
+        ampTxt.textContent = state.currentSample ? state.currentSample.displayStr : '0.0 mA';
+
+        // Boccole IN / OUT Amperometro
+        el('circle', { cx: 112, cy: 51, r: 6.5, fill: '#7f1d1d', stroke: '#ef4444', 'stroke-width': 1.8 }, ampG);
+        el('circle', { cx: 280, cy: 51, r: 6.5, fill: '#7f1d1d', stroke: '#ef4444', 'stroke-width': 1.8 }, ampG);
+
+        // ====================================================================
+        // 3. CAVI PRINCIPALI (ZERO INCROCI): PSU(+) -> AMP -> F1_SX, F1_DX -> PSU(-)
+        // ====================================================================
+        // Cavo Rosso 1: PSU (+ OUT) -> Amperometro (IN)
+        const pathPosInClean = `M ${psuPlusX} ${psuPlusY} C 196 ${psuPlusY}, 198 110, 146 110 C 90 110, 74 51, 112 51`;
+        el('path', { d: pathPosInClean, fill: 'none', stroke: '#04070d', 'stroke-width': 6.8, 'stroke-linecap': 'round' });
+        el('path', { d: pathPosInClean, fill: 'none', stroke: isPowered ? '#dc2626' : '#475569', 'stroke-width': 3.6, 'stroke-linecap': 'round' });
+        el('path', { d: pathPosInClean, fill: 'none', stroke: isPowered ? '#fca5a5' : '#64748b', 'stroke-width': 1.3, 'stroke-dasharray': '3 4', opacity: 0.5 });
+
+        // Cavo Rosso 2: Amperometro (OUT) -> Morsetto sinistro di F1
+        const pathPosOut = `M 280 51 C 280 78, ${xLeftSocket} 88, ${xLeftSocket} ${yF1}`;
+        el('path', { d: pathPosOut, fill: 'none', stroke: '#04070d', 'stroke-width': 6.8, 'stroke-linecap': 'round' });
+        el('path', { d: pathPosOut, fill: 'none', stroke: isPowered ? '#dc2626' : '#475569', 'stroke-width': 3.6, 'stroke-linecap': 'round' });
+        el('path', { d: pathPosOut, fill: 'none', stroke: isPowered ? '#fca5a5' : '#64748b', 'stroke-width': 1.3, 'stroke-dasharray': '3 4', opacity: 0.5 });
+
+        // Cavo Nero Ritorno: Morsetto destro di F1 -> corridoio destro/basso -> PSU (- GND)
+        const pathNegRet = `M ${xRightSocket} ${yF1} C 606 ${yF1}, 608 148, 608 250 L 608 378 C 608 394, 594 396, 576 396 L 204 396 C 176 396, 178 288, ${psuMinusX} ${psuMinusY}`;
+        el('path', { d: pathNegRet, fill: 'none', stroke: '#04070d', 'stroke-width': 6.8, 'stroke-linecap': 'round' });
+        el('path', { d: pathNegRet, fill: 'none', stroke: '#475569', 'stroke-width': 3.6, 'stroke-linecap': 'round' });
+        el('path', { d: pathNegRet, fill: 'none', stroke: '#94a3b8', 'stroke-width': 1.3, 'stroke-dasharray': '3 4', opacity: 0.45 });
+
+        // Flusso corrente animato nei conduttori principali
+        if (isPowered) {
+          [pathPosInClean, pathPosOut, pathNegRet].forEach((dStr, idx) => {
+            const flow = el('path', {
+              d: dStr, fill: 'none',
+              stroke: idx < 2 ? '#fde68a' : '#67e8f9',
+              'stroke-width': 2.0,
+              class: 'current-flow-line'
+            });
+            flow.style.animationDuration = `${flowDuration}s`;
+          });
+        }
+
+        // ====================================================================
+        // 4. TELAIO A SCALA CON DUE MONTANTI VERTICALI ISOLANTI (NESSUNA BUSBAR)
+        // ====================================================================
+        // Montante isolante sinistro (polimero tecnico scuro isolante)
+        el('rect', {
+          x: xLeftSocket - 16, y: 102, width: 32, height: 278, rx: 6,
+          fill: '#161c28', stroke: '#334155', 'stroke-width': 1.4
+        });
+        // Montante isolante destro (polimero tecnico scuro isolante)
+        el('rect', {
+          x: xRightSocket - 16, y: 102, width: 32, height: 278, rx: 6,
+          fill: '#161c28', stroke: '#334155', 'stroke-width': 1.4
+        });
+
+        const postLeftLbl = el('text', { x: xLeftSocket, y: 391, 'text-anchor': 'middle', fill: '#64748b', 'font-size': 8.5, 'font-weight': 600, 'font-family': 'sans-serif' });
+        postLeftLbl.textContent = 'ISOLANTE SX';
+        const postRightLbl = el('text', { x: xRightSocket, y: 391, 'text-anchor': 'middle', fill: '#64748b', 'font-size': 8.5, 'font-weight': 600, 'font-family': 'sans-serif' });
+        postRightLbl.textContent = 'ISOLANTE DX';
+
+        // Quota orizzontale L = 50 cm sotto la scala (tra i montanti)
+        el('line', { x1: xLeftSocket + 18, y1: 376, x2: xRightSocket - 18, y2: 376, stroke: '#475569', 'stroke-width': 1.1, 'stroke-dasharray': '3 3' });
+        el('line', { x1: xLeftSocket + 18, y1: 370, x2: xLeftSocket + 18, y2: 382, stroke: '#64748b', 'stroke-width': 1.1 });
+        el('line', { x1: xRightSocket - 18, y1: 370, x2: xRightSocket - 18, y2: 382, stroke: '#64748b', 'stroke-width': 1.1 });
+        const lenTxt = el('text', {
+          x: (xLeftSocket + xRightSocket) / 2, y: 372, 'text-anchor': 'middle',
+          fill: '#94a3b8', 'font-size': 10, 'font-family': 'monospace'
+        });
+        lenTxt.textContent = `L = ${WIRE_LENGTH_CM} cm · S₀ = ${fmtIt(state.sectionMm2, 2)} mm²`;
+
+        // 10 Pioli Orizzontali in Kanthal (F1 in alto .. F10 in basso)
+        const wireX1 = xLeftSocket + 12;
+        const wireX2 = xRightSocket - 12;
+
+        for (let i = 0; i < MAX_WIRES; i++) {
+          const slotNum = i + 1;
+          const y = startY + i * stepY;
+          const isActive = slotNum <= state.wires;
+
+          const group = el('g', {
+            class: 'wire-slot-hit',
+            role: 'button',
+            tabindex: '0',
+            'aria-label': `Imposta ${slotNum} ${slotNum === 1 ? 'filo' : 'fili'} in parallelo`
+          });
+
+          // Area interattiva comoda
+          el('rect', { x: wireX1 - 8, y: y - 11, width: (wireX2 - wireX1) + 16, height: 22, fill: 'transparent' }, group);
+
+          // Alone hover
+          el('rect', {
+            x: wireX1, y: y - 7, width: wireX2 - wireX1, height: 14, rx: 7,
+            fill: 'rgba(6, 182, 212, 0.14)', opacity: 0, class: 'slot-hover-ring'
+          }, group);
+
+          // Etichetta F1..F10 a sinistra fuori dal raggio dei ponticelli blu
+          const idxTxt = el('text', {
+            x: xLeftSocket - 38, y: y + 3.5, 'text-anchor': 'end',
+            fill: isActive ? '#e2e8f0' : '#475569',
+            'font-size': 10, 'font-family': 'monospace', 'font-weight': isActive ? '700' : '400'
+          }, group);
+          idxTxt.textContent = `F${slotNum}`;
+
+          if (isActive) {
+            if (isPowered) {
+              el('line', {
+                x1: wireX1, y1: y, x2: wireX2, y2: y,
+                stroke: `rgba(245, 158, 11, ${(0.24 + glowIntensity * 0.56).toFixed(2)})`,
+                'stroke-width': wireStrokePx + 4 + glowIntensity * 3,
+                filter: 'url(#thermalGlow)'
+              }, group);
+            }
+
+            const wireColor = isPowered
+              ? (glowIntensity > 0.52 ? '#fbbf24' : '#cbd5e1')
+              : '#94a3b8';
+
+            el('line', {
+              x1: wireX1, y1: y, x2: wireX2, y2: y,
+              stroke: wireColor,
+              'stroke-width': wireStrokePx,
+              'stroke-linecap': 'round'
+            }, group);
+
+            // Flusso di corrente da sinistra verso destra sul piolo attivo
+            if (isPowered) {
+              const flowWire = el('line', {
+                x1: wireX1 + 4, y1: y, x2: wireX2 - 4, y2: y,
+                stroke: '#22d3ee',
+                'stroke-width': Math.max(1.2, wireStrokePx * 0.45),
+                opacity: 0.88,
+                class: 'current-flow-line'
+              }, group);
+              flowWire.style.animationDuration = `${flowDuration}s`;
+            }
+
+            // Boccole passanti attive sui due montanti isolanti
+            el('circle', {
+              cx: xLeftSocket, cy: y, r: 5.5,
+              fill: slotNum === 1 ? '#7f1d1d' : '#1e3a8a',
+              stroke: slotNum === 1 ? '#ef4444' : '#60a5fa',
+              'stroke-width': 1.6
+            }, group);
+            el('circle', {
+              cx: xRightSocket, cy: y, r: 5.5,
+              fill: slotNum === 1 ? '#0f172a' : '#1e3a8a',
+              stroke: slotNum === 1 ? '#cbd5e1' : '#60a5fa',
+              'stroke-width': 1.6
+            }, group);
+          } else {
+            // Postazione isolata e non ponticellata
+            el('line', {
+              x1: wireX1 + 4, y1: y, x2: wireX2 - 4, y2: y,
+              stroke: '#1c283d', 'stroke-width': 1, 'stroke-dasharray': '4 6'
+            }, group);
+            el('circle', { cx: xLeftSocket, cy: y, r: 4.5, fill: '#0c121e', stroke: '#334155', 'stroke-width': 1.2 }, group);
+            el('circle', { cx: xRightSocket, cy: y, r: 4.5, fill: '#0c121e', stroke: '#334155', 'stroke-width': 1.2 }, group);
+          }
+
+          group.addEventListener('click', () => setWireCount(slotNum));
+          group.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setWireCount(slotNum);
+            }
+          });
+        }
+
+        // ====================================================================
+        // 5. PONTICELLI BLU DI COLLEGAMENTO IN PARALLELO (LATO SX E LATO DX)
+        // ====================================================================
+        for (let i = 0; i < state.wires - 1; i++) {
+          const yA = startY + i * stepY;
+          const yB = startY + (i + 1) * stepY;
+
+          // Ponticello Blu Sinistro (porta il positivo verso i rami inferiori)
+          const jumperLeft = `M ${xLeftSocket} ${yA} C ${xLeftSocket - 28} ${yA + 3}, ${xLeftSocket - 28} ${yB - 3}, ${xLeftSocket} ${yB}`;
+          el('path', { d: jumperLeft, fill: 'none', stroke: '#04070d', 'stroke-width': 5.4, 'stroke-linecap': 'round' });
+          el('path', { d: jumperLeft, fill: 'none', stroke: '#2563eb', 'stroke-width': 3.2, 'stroke-linecap': 'round' });
+
+          // Ponticello Blu Destro (raccoglie il ritorno verso F1 DX)
+          const jumperRight = `M ${xRightSocket} ${yA} C ${xRightSocket + 28} ${yA + 3}, ${xRightSocket + 28} ${yB - 3}, ${xRightSocket} ${yB}`;
+          el('path', { d: jumperRight, fill: 'none', stroke: '#04070d', 'stroke-width': 5.4, 'stroke-linecap': 'round' });
+          el('path', { d: jumperRight, fill: 'none', stroke: '#2563eb', 'stroke-width': 3.2, 'stroke-linecap': 'round' });
+
+          if (isPowered) {
+            const flowJL = el('path', {
+              d: jumperLeft, fill: 'none', stroke: '#93c5fd', 'stroke-width': 1.5, class: 'current-flow-line'
+            });
+            flowJL.style.animationDuration = `${flowDuration}s`;
+
+            // Sul lato destro la corrente risale da F(i+1) verso F(i)
+            const jumperRightUp = `M ${xRightSocket} ${yB} C ${xRightSocket + 28} ${yB - 3}, ${xRightSocket + 28} ${yA + 3}, ${xRightSocket} ${yA}`;
+            const flowJR = el('path', {
+              d: jumperRightUp, fill: 'none', stroke: '#93c5fd', 'stroke-width': 1.5, class: 'current-flow-line'
+            });
+            flowJR.style.animationDuration = `${flowDuration}s`;
+          }
+
+          // Spinotti a banana blu inseriti nelle boccole
+          [
+            [xLeftSocket, yA], [xLeftSocket, yB],
+            [xRightSocket, yA], [xRightSocket, yB]
+          ].forEach(([bx, by]) => {
+            el('circle', { cx: bx, cy: by, r: 3.3, fill: '#3b82f6', stroke: '#0f172a', 'stroke-width': 1 });
+          });
+        }
+
+        // Spinotto rosso principale su F1 SX e spinotto nero principale su F1 DX
+        el('circle', { cx: xLeftSocket, cy: yF1, r: 4.5, fill: '#ef4444', stroke: '#090d16', 'stroke-width': 1.2 });
+        el('circle', { cx: xRightSocket, cy: yF1, r: 4.5, fill: '#94a3b8', stroke: '#090d16', 'stroke-width': 1.2 });
+
+        // ====================================================================
+        // 6. VOLTMETRO IN PARALLELO AI CAPI DI F1 (PUNTALE ROSSO SU F1_SX, NERO SU F1_DX)
+        // ====================================================================
+        const voltX = 656;
+        const voltY = 160;
+        const voltVPlusY = 198;
+        const voltVMinusY = 244;
+
+        // Puntale rosso: da V+ del voltmetro scavalca in alto sopra F1 fino a F1_SX
+        const probeRedPath = `M ${voltX} ${voltVPlusY} C 632 ${voltVPlusY}, 634 72, 574 72 L 326 72 C 302 72, ${xLeftSocket + 10} 92, ${xLeftSocket} ${yF1}`;
+        el('path', { d: probeRedPath, fill: 'none', stroke: '#04070d', 'stroke-width': 4.4, 'stroke-linecap': 'round' });
+        el('path', { d: probeRedPath, fill: 'none', stroke: '#ef4444', 'stroke-width': 2.1, 'stroke-linecap': 'round' });
+
+        // Puntale nero: da V- del voltmetro direttamente a F1_DX
+        const probeBlackPath = `M ${voltX} ${voltVMinusY} C 626 ${voltVMinusY}, 614 ${yF1}, ${xRightSocket} ${yF1}`;
+        el('path', { d: probeBlackPath, fill: 'none', stroke: '#04070d', 'stroke-width': 4.4, 'stroke-linecap': 'round' });
+        el('path', { d: probeBlackPath, fill: 'none', stroke: '#94a3b8', 'stroke-width': 2.1, 'stroke-linecap': 'round' });
+
+        const voltG = el('g', { filter: 'url(#rackShadow)' });
+        el('rect', { x: voltX, y: voltY, width: 132, height: 116, rx: 8, fill: '#111929', stroke: isPowered ? '#10b981' : '#334155', 'stroke-width': 1.5 }, voltG);
+        const voltHdr = el('text', { x: voltX + 66, y: voltY + 18, 'text-anchor': 'middle', fill: '#cbd5e1', 'font-size': 9.5, 'font-weight': 700, 'font-family': 'sans-serif' }, voltG);
+        voltHdr.textContent = 'VOLTMETRO';
+        const voltSub = el('text', { x: voltX + 66, y: voltY + 30, 'text-anchor': 'middle', fill: '#64748b', 'font-size': 8.5, 'font-family': 'sans-serif' }, voltG);
+        voltSub.textContent = '(PARALLELO SU F1)';
+
+        el('rect', { x: voltX + 12, y: voltY + 40, width: 108, height: 42, rx: 4, fill: '#05080f', stroke: '#253650', 'stroke-width': 1 }, voltG);
+        const voltTxt = el('text', {
+          id: 'rig-volt-text', x: voltX + 66, y: voltY + 67, 'text-anchor': 'middle',
+          fill: isPowered ? '#34d399' : '#64748b', 'font-size': 16, 'font-weight': 700, 'font-family': 'monospace'
+        }, voltG);
+        voltTxt.textContent = isPowered ? `${state.measuredBusVoltage.toFixed(2)} V` : '0.00 V';
+
+        // Boccole V+ e V-
+        el('circle', { cx: voltX, cy: voltVPlusY, r: 5.5, fill: '#7f1d1d', stroke: '#ef4444', 'stroke-width': 1.6 }, voltG);
+        el('circle', { cx: voltX, cy: voltVMinusY, r: 5.5, fill: '#0f172a', stroke: '#94a3b8', 'stroke-width': 1.6 }, voltG);
+        const vPlusTxt = el('text', { x: voltX + 12, y: voltY + 101, fill: '#f87171', 'font-size': 9, 'font-family': 'monospace' }, voltG);
+        vPlusTxt.textContent = 'V+ / COM';
+      }
+
+      // ======================================================================
+      // AGGIORNAMENTO STRUMENTI E CONTROLLI
+      // ======================================================================
+      function updateInstrumentsUI() {
+        const r0Nominal = getNominalWireResistance(state.sectionMm2);
+        const reqNominal = r0Nominal / state.wires;
+        const sTot = state.wires * state.sectionMm2;
+        const wireWord = state.wires === 1 ? 'filo' : 'fili';
+
+        dom.metaR0.textContent = `R₀ = ${fmtIt(r0Nominal, r0Nominal >= 10 ? 1 : 2)} Ω`;
+        dom.metaReq.textContent = `R_eq = ${fmtIt(reqNominal, reqNominal >= 10 ? 1 : 2)} Ω`;
+
+        dom.wireCountText.textContent = `${state.wires} ${wireWord}`;
+        dom.wireReqText.textContent = `S_tot: ${fmtIt(sTot, 2)} mm² · R_eq: ${fmtIt(reqNominal, reqNominal >= 10 ? 1 : 2)} Ω`;
+        dom.sliderWires.value = String(state.wires);
+        dom.sliderWiresVal.textContent = `N = ${state.wires} / ${MAX_WIRES} · S_tot = ${fmtIt(sTot, 2)} mm²`;
+        dom.btnWireMinus.disabled = state.wires <= MIN_WIRES;
+        dom.btnWirePlus.disabled = state.wires >= MAX_WIRES;
+
+        // Alimentatore DC
+        dom.psuVoltageDisplay.textContent = state.voltage.toFixed(1);
+        dom.psuVoltageDisplay.className = `oled-value ${state.psuOn ? 'amber' : 'off'}`;
+        dom.sliderVoltage.value = String(state.voltage);
+        dom.btnVoltMinus.disabled = state.voltage <= MIN_VOLTAGE;
+        dom.btnVoltPlus.disabled = state.voltage >= MAX_VOLTAGE;
+        dom.psuStatusSub.textContent = state.psuOn
+          ? `Carico attivo · S_tot = ${fmtIt(sTot, 2)} mm²`
+          : 'Uscita in standby';
+
+        dom.btnPsuPower.className = `psu-switch ${state.psuOn ? 'is-on' : 'is-off'}`;
+        dom.btnPsuPower.setAttribute('aria-pressed', String(state.psuOn));
+        dom.psuPowerLabel.textContent = state.psuOn ? '● OUTPUT ON' : '○ STANDBY';
+
+        // Amperometro e Voltmetro
+        const sample = state.currentSample || measureInstruments();
+        state.currentSample = sample;
+
+        dom.ammeterValueDisplay.textContent = sample.displayValue;
+        dom.ammeterUnitDisplay.textContent = sample.unit;
+        dom.ammeterValueDisplay.className = `oled-value ${state.psuOn ? 'cyan' : 'off'}`;
+        dom.ammeterRangeBadge.textContent = sample.rangeLabel;
+
+        dom.voltmeterValueDisplay.textContent = state.psuOn ? state.measuredBusVoltage.toFixed(2) : '0.00';
+        dom.voltmeterValueDisplay.className = `oled-value ${state.psuOn ? 'emerald' : 'off'}`;
+
+        dom.btnRecordPoint.disabled = !state.psuOn;
+
+        renderSectionSelector();
+        renderRigSvg();
+      }
+
+      // ======================================================================
+      // RENDERING TABELLA DATI COMPLETA (5 COLONNE)
+      // ======================================================================
+      function renderSeriesTabs() {
+        const container = dom.seriesTabs;
+        container.innerHTML = '';
+
+        for (const series of state.seriesList) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.role = 'tab';
+          const isActive = series.id === state.activeSeriesId;
+          btn.className = `series-tab ${isActive ? 'is-active' : ''}`;
+          btn.setAttribute('aria-selected', String(isActive));
+
+          const swatch = document.createElement('span');
+          swatch.className = 'series-swatch';
+          swatch.style.backgroundColor = series.color;
+
+          const label = document.createElement('span');
+          label.className = 'tabular';
+          label.textContent = `${series.name} · V=${series.voltage.toFixed(1)}V · S₀=${fmtIt(series.sectionMm2, 2)} (${series.points.length})`;
+
+          btn.appendChild(swatch);
+          btn.appendChild(label);
+          btn.addEventListener('click', () => {
+            state.activeSeriesId = series.id;
+            renderAnalysisWorkspace();
+          });
+
+          container.appendChild(btn);
+        }
+
+        const active = getActiveSeries();
+        if (active) {
+          dom.seriesInfo.textContent = `${active.name} · V = ${active.voltage.toFixed(1)} V · S₀ = ${fmtIt(active.sectionMm2, 2)} mm² · ${active.points.length} punti`;
+        }
+      }
+
+      function renderTable() {
+        const active = getActiveSeries();
+        const points = active ? active.points : [];
+
+        if (state.interpolateActive) {
+          dom.tableSection.classList.remove('col-k-hidden');
+          dom.tableKStatus.textContent = 'Colonne K_N e K_S sbloccate (normalizzate in mA)';
+          dom.tableKStatus.style.color = '#fbbf24';
+        } else {
+          dom.tableSection.classList.add('col-k-hidden');
+          dom.tableKStatus.textContent = 'Attiva "Interpola" per sbloccare K_N e K_S';
+          dom.tableKStatus.style.color = '';
+        }
+
+        if (points.length === 0) {
+          dom.tableEmpty.style.display = 'block';
+          dom.tableScroll.style.display = 'none';
+          dom.tableSummary.style.display = 'none';
+          return;
+        }
+
+        dom.tableEmpty.style.display = 'none';
+        dom.tableScroll.style.display = 'block';
+
+        const sorted = [...points].sort((a, b) => a.n - b.n);
+        dom.tableBody.innerHTML = '';
+
+        let sumKN = 0;
+        let sumKS = 0;
+        for (const pt of sorted) {
+          const tr = document.createElement('tr');
+          const kN = pt.valueMa / pt.n;
+          const kS = pt.valueMa / pt.sTot;
+          sumKN += kN;
+          sumKS += kS;
+
+          const tdN = document.createElement('td');
+          tdN.className = 'tabular';
+          tdN.textContent = String(pt.n);
+
+          const tdS = document.createElement('td');
+          tdS.className = 'col-num tabular';
+          tdS.textContent = fmtIt(pt.sTot, 2);
+
+          const tdI = document.createElement('td');
+          tdI.className = 'col-num tabular';
+          tdI.textContent = pt.displayStr;
+
+          const tdKN = document.createElement('td');
+          tdKN.className = 'col-num col-k col-k-cell tabular';
+          tdKN.textContent = state.interpolateActive ? kN.toFixed(1) : '—';
+
+          const tdKS = document.createElement('td');
+          tdKS.className = 'col-num col-k col-ks-cell tabular';
+          tdKS.textContent = state.interpolateActive ? kS.toFixed(1) : '—';
+
+          const tdAct = document.createElement('td');
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'row-delete-btn';
+          delBtn.title = `Elimina misura N = ${pt.n}`;
+          delBtn.setAttribute('aria-label', `Elimina misura con ${pt.n} cavi`);
+          delBtn.textContent = '×';
+          delBtn.addEventListener('click', () => deletePoint(active.id, pt.id));
+          tdAct.appendChild(delBtn);
+
+          tr.appendChild(tdN);
+          tr.appendChild(tdS);
+          tr.appendChild(tdI);
+          tr.appendChild(tdKN);
+          tr.appendChild(tdKS);
+          tr.appendChild(tdAct);
+          dom.tableBody.appendChild(tr);
+        }
+
+        if (state.interpolateActive) {
+          const regN = computeOriginRegression(sorted, 'n');
+          const regS = computeOriginRegression(sorted, 'sTot');
+          const meanKN = sumKN / sorted.length;
+          const meanKS = sumKS / sorted.length;
+          const theoreticalKS = (active.voltage / (BASE_RESISTANCE_OHM * BASE_SECTION_MM2)) * 1000;
+
+          dom.tableSummary.style.display = 'flex';
+          dom.tableSummary.innerHTML = `
+            <span>Media K_N: <strong>${meanKN.toFixed(1)} mA/cavo</strong> (retta: ${regN ? regN.slope.toFixed(1) : '—'})</span>
+            <span>Media K_S: <strong>${meanKS.toFixed(1)} mA/mm²</strong> (retta: ${regS ? regS.slope.toFixed(1) : '—'})</span>
+            <span>K_S teorico: <strong>${theoreticalKS.toFixed(1)} mA/mm²</strong></span>
+          `;
+        } else {
+          dom.tableSummary.style.display = 'none';
+        }
+      }
+
+      // ======================================================================
+      // STRUMENTO DI INTERPOLAZIONE / ESTRAPOLAZIONE CONTINUA
+      // ======================================================================
+      function getSeriesXRange(series) {
+        if (!series || series.points.length === 0) return null;
+        const xKey = state.chartXAxis === 'section' ? 'sTot' : 'n';
+        let minX = Infinity;
+        let maxX = -Infinity;
+        for (const p of series.points) {
+          const val = p[xKey];
+          if (val < minX) minX = val;
+          if (val > maxX) maxX = val;
+        }
+        return { minX, maxX };
+      }
+
+      function updateProbeUI() {
+        const isSectionAxis = state.chartXAxis === 'section';
+        const active = getActiveSeries();
+        const hasReg = state.interpolateActive && active && active.points.length > 0;
+
+        dom.probeInputLabel.textContent = isSectionAxis
+          ? 'Calcola I per sezione S ='
+          : 'Calcola I per numero cavi N =';
+        dom.probeInputUnit.textContent = isSectionAxis ? 'mm²' : 'cavi';
+        dom.inputProbeX.step = isSectionAxis ? '0.01' : '0.1';
+        dom.inputProbeX.disabled = !hasReg;
+
+        if (!hasReg) {
+          dom.probeModeBadge.textContent = 'Attiva "Interpola" e registra misure per abilitare il mirino';
+          dom.probeModeBadge.className = 'probe-mode-text';
+          dom.probeResultVal.textContent = '—';
+          return;
+        }
+
+        const xKey = isSectionAxis ? 'sTot' : 'n';
+        const reg = computeOriginRegression(active.points, xKey);
+        const range = getSeriesXRange(active);
+
+        if (state.probeXValue === null || Number.isNaN(state.probeXValue) || state.probeXValue < 0) {
+          dom.probeModeBadge.textContent = 'Muovi il cursore sul grafico o digita un valore';
+          dom.probeModeBadge.className = 'probe-mode-text';
+          dom.probeResultVal.textContent = '—';
+          return;
+        }
+
+        const xVal = state.probeXValue;
+        const yEstMa = reg.slope * xVal;
+        const yFormatted = yEstMa >= 1000
+          ? `${yEstMa.toFixed(0)} mA (${(yEstMa / 1000).toFixed(3)} A)`
+          : `${yEstMa.toFixed(1)} mA`;
+
+        const isExtrapolation = range && (xVal < range.minX - 1e-6 || xVal > range.maxX + 1e-6);
+        dom.probeModeBadge.textContent = isExtrapolation
+          ? `ESTRAPOLAZIONE (${active.name})`
+          : `INTERPOLAZIONE (${active.name})`;
+        dom.probeModeBadge.className = `probe-mode-text ${isExtrapolation ? 'is-extrap' : 'is-interp'}`;
+        dom.probeResultVal.textContent = yFormatted;
+      }
+
+      // ======================================================================
+      // RENDERING GRAFICO A DISPERSIONE CONTINUO (SVG NATIVO + MIRINO)
+      // ======================================================================
+      function renderScatterChart() {
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = dom.chartSvg;
+        svg.innerHTML = '';
+
+        const isSectionAxis = state.chartXAxis === 'section';
+        const xKey = isSectionAxis ? 'sTot' : 'n';
+
+        dom.chartTitle.textContent = isSectionAxis
+          ? 'Grafico Continuo · Corrente I in funzione della Sezione Totale S_tot (mm²)'
+          : 'Grafico Discreto · Corrente I in funzione del Numero di Cavi (N)';
+
+        dom.btnAxisS.classList.toggle('is-active', isSectionAxis);
+        dom.btnAxisS.setAttribute('aria-pressed', String(isSectionAxis));
+        dom.btnAxisN.classList.toggle('is-active', !isSectionAxis);
+        dom.btnAxisN.setAttribute('aria-pressed', String(!isSectionAxis));
+
+        function el(tag, attrs = {}, parent = svg) {
+          const node = document.createElementNS(svgNS, tag);
+          for (const [k, v] of Object.entries(attrs)) {
+            node.setAttribute(k, String(v));
+          }
+          parent.appendChild(node);
+          return node;
+        }
+
+        const W = 680;
+        const H = 390;
+        const pad = { top: 24, right: 28, bottom: 52, left: 74 };
+        const plotW = W - pad.left - pad.right;
+        const plotH = H - pad.top - pad.bottom;
+
+        // Calcolo scala dinamica X (include anche eventuale estrapolazione oltre 10*S₀)
+        const baseMaxX = isSectionAxis ? MAX_WIRES * state.sectionMm2 : MAX_WIRES;
+        let maxX = baseMaxX;
+
+        for (const s of state.seriesList) {
+          for (const p of s.points) {
+            if (p[xKey] > maxX) maxX = p[xKey];
+          }
+        }
+        if (state.interpolateActive && state.probeXValue !== null && state.probeXValue > maxX) {
+          maxX = state.probeXValue * 1.1;
+        }
+
+        // Arrotondamento pulito asse X
+        let xMax;
+        if (isSectionAxis) {
+          const rawX = maxX * 1.05;
+          const step = rawX <= 1.5 ? 0.2 : rawX <= 3.5 ? 0.5 : rawX <= 8 ? 1.0 : 2.0;
+          xMax = Math.ceil(rawX / step) * step;
+        } else {
+          xMax = Math.max(10, Math.ceil(maxX));
+        }
+
+        // Calcolo scala dinamica Y
+        let maxY = 500;
+        for (const s of state.seriesList) {
+          for (const p of s.points) {
+            if (p.valueMa > maxY) maxY = p.valueMa;
+          }
+          if (state.interpolateActive && s.points.length > 0) {
+            const reg = computeOriginRegression(s.points, xKey);
+            if (reg) {
+              const yAtMax = reg.slope * xMax;
+              if (yAtMax > maxY) maxY = yAtMax;
+            }
+          }
+        }
+
+        const rawTop = maxY * 1.1;
+        const niceStepY = rawTop <= 1200 ? 200
+          : rawTop <= 3000 ? 500
+          : rawTop <= 8000 ? 1000
+          : rawTop <= 20000 ? 2500
+          : 5000;
+        const yMax = Math.ceil(rawTop / niceStepY) * niceStepY;
+
+        const xToPx = (x) => pad.left + (x / xMax) * plotW;
+        const yToPx = (ma) => pad.top + plotH - (ma / yMax) * plotH;
+        const pxToX = (px) => clamp(((px - pad.left) / plotW) * xMax, 0, xMax);
+
+        // Sfondo area plot
+        el('rect', {
+          x: pad.left, y: pad.top, width: plotW, height: plotH,
+          fill: '#070b14', stroke: '#1f2d42', 'stroke-width': 1
+        });
+
+        // Griglia orizzontale Y
+        const yTicksCount = 5;
+        for (let i = 0; i <= yTicksCount; i++) {
+          const valMa = (yMax / yTicksCount) * i;
+          const py = yToPx(valMa);
+          el('line', {
+            x1: pad.left, y1: py, x2: pad.left + plotW, y2: py,
+            stroke: i === 0 ? '#334155' : '#152033', 'stroke-width': 1
+          });
+          const lbl = el('text', {
+            x: pad.left - 10, y: py + 4, 'text-anchor': 'end',
+            fill: '#94a3b8', 'font-size': 11, 'font-family': 'monospace'
+          });
+          lbl.textContent = String(Math.round(valMa));
+        }
+
+        // Griglia verticale X
+        const xTicksCount = isSectionAxis ? 6 : Math.min(12, xMax);
+        for (let i = 0; i <= xTicksCount; i++) {
+          const valX = (xMax / xTicksCount) * i;
+          const px = xToPx(valX);
+          el('line', {
+            x1: px, y1: pad.top, x2: px, y2: pad.top + plotH,
+            stroke: i === 0 ? '#334155' : '#152033', 'stroke-width': 1
+          });
+          const lbl = el('text', {
+            x: px, y: pad.top + plotH + 18, 'text-anchor': 'middle',
+            fill: '#94a3b8', 'font-size': 11, 'font-family': 'monospace'
+          });
+          lbl.textContent = isSectionAxis ? fmtIt(valX, 2) : String(Math.round(valX));
+        }
+
+        // Titoli assi
+        const xTitle = el('text', {
+          x: pad.left + plotW / 2, y: H - 10, 'text-anchor': 'middle',
+          fill: '#cbd5e1', 'font-size': 12, 'font-weight': 600, 'font-family': 'sans-serif'
+        });
+        xTitle.textContent = isSectionAxis
+          ? 'Sezione totale equivalente S_tot (mm²)'
+          : 'Numero di fili in parallelo (N)';
+
+        const yTitle = el('text', {
+          x: 18, y: pad.top + plotH / 2, 'text-anchor': 'middle',
+          fill: '#cbd5e1', 'font-size': 12, 'font-weight': 600, 'font-family': 'sans-serif',
+          transform: `rotate(-90 18 ${pad.top + plotH / 2})`
+        });
+        yTitle.textContent = 'Corrente elettrica I (mA)';
+
+        const totalPoints = state.seriesList.reduce((acc, s) => acc + s.points.length, 0);
+        if (totalPoints === 0) {
+          const emptyTxt = el('text', {
+            x: pad.left + plotW / 2, y: pad.top + plotH / 2,
+            'text-anchor': 'middle', fill: '#64748b', 'font-size': 13, 'font-family': 'sans-serif'
+          });
+          emptyTxt.textContent = 'Registra almeno una misura per tracciare i dati sul grafico';
+        }
+
+        // Retta di regressione + punti sperimentali per ogni serie (famiglie di curve)
+        const legendEntries = [];
+
+        for (const series of state.seriesList) {
+          if (series.points.length === 0) continue;
+
+          const reg = computeOriginRegression(series.points, xKey);
+          const range = getSeriesXRange(series);
+
+          if (state.interpolateActive && reg) {
+            // Segmento interpolante solido tra 0 e maxX misurato + estensione tratteggiata per estrapolazione fino a xMax
+            const xEndMeas = range ? range.maxX : xMax;
+            const x1 = xToPx(0);
+            const y1 = yToPx(0);
+            const x2 = xToPx(xEndMeas);
+            const y2 = yToPx(reg.slope * xEndMeas);
+
+            el('line', {
+              x1, y1, x2, y2,
+              stroke: series.color,
+              'stroke-width': series.id === state.activeSeriesId ? 2.4 : 1.8,
+              opacity: series.id === state.activeSeriesId ? 0.96 : 0.72
+            });
+
+            // Tratto estrapolato oltre i punti misurati fino al bordo destro del grafico
+            if (xEndMeas < xMax) {
+              el('line', {
+                x1: x2, y1: y2,
+                x2: xToPx(xMax), y2: yToPx(reg.slope * xMax),
+                stroke: series.color,
+                'stroke-width': 1.6,
+                'stroke-dasharray': '5 5',
+                opacity: series.id === state.activeSeriesId ? 0.75 : 0.45
+              });
+            }
+          }
+
+          for (const pt of series.points) {
+            const xVal = pt[xKey];
+            const cx = xToPx(xVal);
+            const cy = yToPx(pt.valueMa);
+
+            const circle = el('circle', {
+              cx, cy,
+              r: series.id === state.activeSeriesId ? 5.5 : 4.5,
+              fill: series.color,
+              stroke: '#070b14',
+              'stroke-width': 1.8,
+              style: 'cursor: pointer;'
+            });
+
+            const showTip = () => {
+              const leftPct = (cx / W) * 100;
+              const topPct = (cy / H) * 100;
+              const kN = (pt.valueMa / pt.n).toFixed(1);
+              const kS = (pt.valueMa / pt.sTot).toFixed(1);
+              const kBlock = state.interpolateActive
+                ? `<br>K_N = ${kN} mA/cavo · K_S = ${kS} mA/mm²`
+                : '';
+
+              dom.chartTooltip.innerHTML = `
+                <strong style="color:${series.color}">${series.name} (V = ${series.voltage.toFixed(1)} V)</strong><br>
+                N = ${pt.n} · S_tot = ${fmtIt(pt.sTot, 2)} mm² · I = ${pt.displayStr}${pt.unit === 'A' ? ` (${pt.valueMa.toFixed(0)} mA)` : ''}${kBlock}
+              `;
+              dom.chartTooltip.style.left = `${leftPct}%`;
+              dom.chartTooltip.style.top = `${topPct}%`;
+              dom.chartTooltip.classList.add('is-visible');
+              circle.setAttribute('r', '7.5');
+            };
+
+            const hideTip = () => {
+              dom.chartTooltip.classList.remove('is-visible');
+              circle.setAttribute('r', series.id === state.activeSeriesId ? '5.5' : '4.5');
+            };
+
+            circle.addEventListener('mouseenter', showTip);
+            circle.addEventListener('mouseleave', hideTip);
+            circle.addEventListener('click', showTip);
+          }
+
+          legendEntries.push({ series, reg });
+        }
+
+        // Mirino interattivo sulla retta della serie attiva (Interpolazione / Estrapolazione)
+        const probeLayer = el('g', { id: 'probe-layer', style: 'pointer-events: none;' });
+
+        function drawProbeCrosshair(xVal) {
+          probeLayer.innerHTML = '';
+          const active = getActiveSeries();
+          if (!state.interpolateActive || !active || active.points.length === 0) return;
+          if (xVal === null || Number.isNaN(xVal) || xVal < 0) return;
+
+          const reg = computeOriginRegression(active.points, xKey);
+          if (!reg) return;
+
+          const yEstMa = reg.slope * xVal;
+          if (yEstMa > yMax || xVal > xMax) return;
+
+          const px = xToPx(xVal);
+          const py = yToPx(yEstMa);
+          const range = getSeriesXRange(active);
+          const isExtrap = range && (xVal < range.minX - 1e-6 || xVal > range.maxX + 1e-6);
+          const markerColor = isExtrap ? '#fbbf24' : '#22d3ee';
+
+          el('line', {
+            x1: px, y1: pad.top, x2: px, y2: pad.top + plotH,
+            stroke: markerColor, 'stroke-width': 1, 'stroke-dasharray': '3 3', opacity: 0.75
+          }, probeLayer);
+          el('line', {
+            x1: pad.left, y1: py, x2: pad.left + plotW, y2: py,
+            stroke: markerColor, 'stroke-width': 1, 'stroke-dasharray': '3 3', opacity: 0.75
+          }, probeLayer);
+          el('circle', {
+            cx: px, cy: py, r: 6.5,
+            fill: 'none', stroke: markerColor, 'stroke-width': 2
+          }, probeLayer);
+          el('circle', {
+            cx: px, cy: py, r: 2.5,
+            fill: markerColor
+          }, probeLayer);
+        }
+
+        if (state.interpolateActive && state.probeXValue !== null) {
+          drawProbeCrosshair(state.probeXValue);
+        }
+
+        // Rettangolo trasparente per muovere il mirino con mouse/touch sul grafico
+        const activeSeries = getActiveSeries();
+        if (state.interpolateActive && activeSeries && activeSeries.points.length > 0) {
+          const hitRect = el('rect', {
+            x: pad.left, y: pad.top, width: plotW, height: plotH,
+            fill: 'transparent'
+          });
+          // Sposta il layer hit prima dei punti così i cerchietti dei punti ricevono ancora hover
+          svg.insertBefore(hitRect, probeLayer);
+
+          const handleMove = (clientX) => {
+            const rect = svg.getBoundingClientRect();
+            const svgX = ((clientX - rect.left) / rect.width) * W;
+            const xVal = pxToX(svgX);
+            const rounded = isSectionAxis ? Math.round(xVal * 100) / 100 : Math.round(xVal * 10) / 10;
+            state.probeXValue = rounded;
+            dom.inputProbeX.value = String(rounded);
+            drawProbeCrosshair(rounded);
+            updateProbeUI();
+          };
+
+          hitRect.addEventListener('mousemove', (e) => handleMove(e.clientX));
+          hitRect.addEventListener('click', (e) => handleMove(e.clientX));
+        }
+
+        // Legenda famiglie di rette
+        dom.chartLegend.innerHTML = '';
+        if (legendEntries.length === 0) {
+          const emptyLegend = document.createElement('div');
+          emptyLegend.className = 'sub-hint';
+          emptyLegend.textContent = 'Le serie raccolte e le relative rette interpolanti compariranno qui.';
+          dom.chartLegend.appendChild(emptyLegend);
+        } else {
+          for (const { series, reg } of legendEntries) {
+            const item = document.createElement('div');
+            item.className = 'legend-item';
+
+            const left = document.createElement('div');
+            left.className = 'legend-left';
+            const sw = document.createElement('span');
+            sw.className = 'series-swatch';
+            sw.style.backgroundColor = series.color;
+
+            const nameSpan = document.createElement('span');
+            nameSpan.style.fontWeight = '600';
+            nameSpan.textContent = `${series.name}: V = ${series.voltage.toFixed(1)} V · S₀ = ${fmtIt(series.sectionMm2, 2)} mm²`;
+
+            left.appendChild(sw);
+            left.appendChild(nameSpan);
+
+            const right = document.createElement('div');
+            right.className = 'legend-eq tabular';
+            if (state.interpolateActive && reg) {
+              const varSym = isSectionAxis ? 'S_tot' : 'N';
+              right.textContent = `I = ${reg.slope.toFixed(1)} · ${varSym} [mA] · R² = ${reg.r2.toFixed(4)}`;
+            } else {
+              right.textContent = `${series.points.length} ${series.points.length === 1 ? 'misura' : 'misure'}`;
+            }
+
+            item.appendChild(left);
+            item.appendChild(right);
+            dom.chartLegend.appendChild(item);
+          }
+        }
+
+        updateProbeUI();
+      }
+
+      function renderAnalysisWorkspace() {
+        renderSeriesTabs();
+        renderTable();
+        renderScatterChart();
+        renderSectionSelector();
+
+        dom.btnInterpolate.setAttribute('aria-pressed', String(state.interpolateActive));
+        dom.btnInterpolate.textContent = state.interpolateActive
+          ? 'Nascondi Interpolazione'
+          : 'Interpola (Retta di regressione)';
+      }
+
+      // ======================================================================
+      // AZIONI DI LABORATORIO
+      // ======================================================================
+      function setWireSection(nextSection) {
+        if (hasAnyRecordedMeasurements()) {
+          showToast("Azzera l'esperimento per cambiare la sezione del filo.", 'warn');
+          return;
+        }
+        if (Math.abs(nextSection - state.sectionMm2) < 0.001) return;
+
+        state.sectionMm2 = nextSection;
+        const active = getActiveSeries();
+        if (active && active.points.length === 0) {
+          active.sectionMm2 = nextSection;
+        }
+
+        initWirePool();
+        state.currentSample = measureInstruments();
+        updateInstrumentsUI();
+        renderAnalysisWorkspace();
+
+        const r0 = getNominalWireResistance(nextSection);
+        showToast(`Sezione impostata a ${fmtIt(nextSection, 2)} mm² (R₀ nominale = ${fmtIt(r0, 1)} Ω).`, 'info', 2500);
+      }
+
+      function setWireCount(nextCount) {
+        const clamped = clamp(Math.round(nextCount), MIN_WIRES, MAX_WIRES);
+        if (clamped === state.wires) return;
+
+        if (clamped > state.wires) {
+          for (let i = state.wires; i < clamped; i++) {
+            state.wireResistances[i] = sampleWireResistance(state.sectionMm2);
+          }
+        }
+
+        state.wires = clamped;
+        state.currentSample = measureInstruments();
+        updateInstrumentsUI();
+
+        if (state.autoRecord && state.psuOn) {
+          recordCurrentMeasurement({ quiet: true });
+        }
+      }
+
+      function setVoltage(nextVoltage) {
+        const clamped = clamp(Math.round(nextVoltage * 2) / 2, MIN_VOLTAGE, MAX_VOLTAGE);
+        if (clamped === state.voltage) return;
+
+        state.voltage = clamped;
+        state.currentSample = measureInstruments();
+        updateInstrumentsUI();
+      }
+
+      function recordCurrentMeasurement(options = {}) {
+        if (!state.psuOn) {
+          showToast('Accendi l’uscita dell’alimentatore prima di registrare una misura.', 'warn');
+          return;
+        }
+
+        let active = getActiveSeries();
+        if (!active) {
+          active = createNewSeries(state.voltage);
+        }
+
+        // Se si cambia V dopo aver già registrato punti, apre automaticamente una nuova serie
+        // mantenendo la sezione S₀ bloccata e salvando la curva precedente nel grafico
+        if (active.points.length > 0 && Math.abs(active.voltage - state.voltage) > 0.05) {
+          const prevVoltage = active.voltage;
+          active = createNewSeries(state.voltage);
+          showToast(
+            `Tensione variata (${prevVoltage.toFixed(1)} V → ${state.voltage.toFixed(1)} V): avviata ${active.name} per confrontare le curve.`,
+            'info',
+            4000
+          );
+        } else if (active.points.length === 0) {
+          active.voltage = Number(state.voltage.toFixed(1));
+          active.sectionMm2 = state.sectionMm2;
+        }
+
+        const reading = measureInstruments();
+        state.currentSample = reading;
+        updateInstrumentsUI();
+
+        dom.ammeterScreen.classList.add('flash-capture');
+        setTimeout(() => dom.ammeterScreen.classList.remove('flash-capture'), 240);
+
+        const sTot = Number((state.wires * state.sectionMm2).toFixed(4));
+        active.points.push({
+          id: `pt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          n: state.wires,
+          sTot,
+          valueMa: reading.valueMa,
+          displayStr: reading.displayStr,
+          unit: reading.unit
+        });
+
+        renderAnalysisWorkspace();
+
+        if (!options.quiet) {
+          showToast(`Registrato: N=${state.wires} (S_tot=${fmtIt(sTot, 2)} mm²), I=${reading.displayStr}`, 'success', 2200);
+        }
+      }
+
+      function deletePoint(seriesId, pointId) {
+        const series = state.seriesList.find((s) => s.id === seriesId);
+        if (!series) return;
+        series.points = series.points.filter((p) => p.id !== pointId);
+        if (!hasAnyRecordedMeasurements()) {
+          state.interpolateActive = false;
+          state.probeXValue = null;
+          dom.inputProbeX.value = '';
+        }
+        renderAnalysisWorkspace();
+      }
+
+      function startNewSeriesManually() {
+        const current = getActiveSeries();
+        if (current && current.points.length === 0) {
+          current.voltage = Number(state.voltage.toFixed(1));
+          current.sectionMm2 = state.sectionMm2;
+          renderAnalysisWorkspace();
+          showToast(`La ${current.name} è già pronta per V = ${state.voltage.toFixed(1)} V.`, 'info');
+          return;
+        }
+        const created = createNewSeries(state.voltage);
+        renderAnalysisWorkspace();
+        showToast(`${created.name} avviata per V = ${created.voltage.toFixed(1)} V. Le curve precedenti restano visibili.`, 'info');
+      }
+
+      function toggleInterpolation() {
+        const totalPoints = state.seriesList.reduce((acc, s) => acc + s.points.length, 0);
+        if (!state.interpolateActive && totalPoints === 0) {
+          showToast('Registra almeno alcune misure prima di calcolare la retta interpolante.', 'warn');
+          return;
+        }
+        state.interpolateActive = !state.interpolateActive;
+        if (state.interpolateActive && state.probeXValue === null) {
+          // Imposta un valore iniziale suggerito intermedio o estrapolato
+          const active = getActiveSeries();
+          if (active && active.points.length > 0) {
+            const suggested = state.chartXAxis === 'section'
+              ? Number((state.sectionMm2 * 5.5).toFixed(2))
+              : 5.5;
+            state.probeXValue = suggested;
+            dom.inputProbeX.value = String(suggested);
+          }
+        }
+        renderAnalysisWorkspace();
+
+        if (state.interpolateActive) {
+          showToast('Retta tracciata, colonne K_N / K_S sbloccate e strumento di estrapolazione attivo.', 'success');
+        }
+      }
+
+      function resetAllData() {
+        if (!state.resetArmed) {
+          state.resetArmed = true;
+          dom.btnResetData.textContent = 'Conferma Svuota';
+          state.resetTimer = setTimeout(() => {
+            state.resetArmed = false;
+            dom.btnResetData.textContent = 'Svuota Dati';
+          }, 3500);
+          return;
+        }
+
+        clearTimeout(state.resetTimer);
+        state.resetArmed = false;
+        dom.btnResetData.textContent = 'Svuota Dati';
+
+        state.seriesList = [];
+        state.nextSeriesNum = 1;
+        state.interpolateActive = false;
+        state.probeXValue = null;
+        dom.inputProbeX.value = '';
+        createNewSeries(state.voltage);
+        initWirePool();
+        state.currentSample = measureInstruments();
+        updateInstrumentsUI();
+        renderAnalysisWorkspace();
+        showToast('Esperimento azzerato: ora puoi modificare anche la sezione S₀ del filo.', 'info');
+      }
+
+      function exportCsv() {
+        const rows = [['Serie', 'Tensione_V', 'Sezione_S0_mm2', 'N_Cavi', 'Sezione_Totale_mm2', 'Corrente_Misurata', 'Corrente_mA', 'K_N_mA_cavo', 'K_S_mA_mm2']];
+        let count = 0;
+
+        for (const s of state.seriesList) {
+          const sorted = [...s.points].sort((a, b) => a.n - b.n);
+          for (const p of sorted) {
+            count++;
+            const kN = state.interpolateActive ? (p.valueMa / p.n).toFixed(2) : '';
+            const kS = state.interpolateActive ? (p.valueMa / p.sTot).toFixed(2) : '';
+            rows.push([
+              s.name,
+              s.voltage.toFixed(1),
+              s.sectionMm2.toFixed(2),
+              String(p.n),
+              p.sTot.toFixed(2),
+              p.displayStr,
+              p.valueMa.toFixed(1),
+              kN,
+              kS
+            ]);
+          }
+        }
+
+        if (count === 0) {
+          showToast('Nessun dato da esportare in CSV.', 'warn');
+          return;
+        }
+
+        const csvContent = rows.map((r) => r.join(';')).join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'dati-esperimento-kanthal-continuo.csv';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showToast('File CSV esportato con successo.', 'success');
+      }
+
+      function exportStandaloneHtml() {
+        const blob = new Blob([CLEAN_INITIAL_DOCUMENT], { type: 'text/html;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'laboratorio-kanthal-continuo.html';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showToast('File HTML autonomo scaricato (apribile offline con doppio clic).', 'success');
+      }
+
+      // ======================================================================
+      // TIMER AMBIENTALI E FLUTTUAZIONE STRUMENTALE REALISTICA
+      // ======================================================================
+      function startLabTimers() {
+        setInterval(() => {
+          state.ambientTemp = clamp(state.ambientTemp + (Math.random() - 0.5) * 0.08, 20.8, 22.2);
+          state.ambientPressure = clamp(state.ambientPressure + (Math.random() - 0.5) * 0.14, 1011.5, 1015.0);
+          dom.envTemp.textContent = `${state.ambientTemp.toFixed(1)} °C`;
+          dom.envPressure.textContent = `${state.ambientPressure.toFixed(1)} hPa`;
+        }, 2800);
+
+        setInterval(() => {
+          if (!state.psuOn) return;
+          state.currentSample = measureInstruments();
+          dom.ammeterValueDisplay.textContent = state.currentSample.displayValue;
+          dom.ammeterUnitDisplay.textContent = state.currentSample.unit;
+          dom.ammeterRangeBadge.textContent = state.currentSample.rangeLabel;
+          dom.voltmeterValueDisplay.textContent = state.measuredBusVoltage.toFixed(2);
+
+          const rigAmpText = document.getElementById('rig-amp-text');
+          if (rigAmpText) rigAmpText.textContent = state.currentSample.displayStr;
+          const rigVoltText = document.getElementById('rig-volt-text');
+          if (rigVoltText) rigVoltText.textContent = `${state.measuredBusVoltage.toFixed(2)} V`;
+        }, 1800);
+      }
+
+      // ======================================================================
+      // EVENTI UI
+      // ======================================================================
+      function bindEvents() {
+        dom.btnWireMinus.addEventListener('click', () => setWireCount(state.wires - 1));
+        dom.btnWirePlus.addEventListener('click', () => setWireCount(state.wires + 1));
+        dom.sliderWires.addEventListener('input', (e) => setWireCount(Number(e.target.value)));
+
+        dom.btnVoltMinus.addEventListener('click', () => setVoltage(state.voltage - 0.5));
+        dom.btnVoltPlus.addEventListener('click', () => setVoltage(state.voltage + 0.5));
+        dom.sliderVoltage.addEventListener('input', (e) => setVoltage(Number(e.target.value)));
+
+        dom.btnPsuPower.addEventListener('click', () => {
+          state.psuOn = !state.psuOn;
+          state.currentSample = measureInstruments();
+          updateInstrumentsUI();
+        });
+
+        dom.btnResample.addEventListener('click', () => {
+          state.currentSample = measureInstruments();
+          updateInstrumentsUI();
+        });
+
+        dom.btnRecordPoint.addEventListener('click', () => recordCurrentMeasurement());
+        dom.chkAutoRecord.addEventListener('change', (e) => {
+          state.autoRecord = e.target.checked;
+        });
+
+        dom.selectViewMode.addEventListener('change', (e) => {
+          state.viewMode = e.target.value;
+          dom.workspaceViews.classList.remove('mode-table', 'mode-chart');
+          if (state.viewMode === 'table') dom.workspaceViews.classList.add('mode-table');
+          if (state.viewMode === 'chart') dom.workspaceViews.classList.add('mode-chart');
+        });
+
+        dom.btnAxisS.addEventListener('click', () => {
+          if (state.chartXAxis === 'section') return;
+          state.chartXAxis = 'section';
+          if (state.probeXValue !== null) {
+            state.probeXValue = Number((state.probeXValue * state.sectionMm2).toFixed(2));
+            dom.inputProbeX.value = String(state.probeXValue);
+          }
+          renderScatterChart();
+        });
+
+        dom.btnAxisN.addEventListener('click', () => {
+          if (state.chartXAxis === 'wires') return;
+          state.chartXAxis = 'wires';
+          if (state.probeXValue !== null) {
+            state.probeXValue = Number((state.probeXValue / state.sectionMm2).toFixed(1));
+            dom.inputProbeX.value = String(state.probeXValue);
+          }
+          renderScatterChart();
+        });
+
+        dom.inputProbeX.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          state.probeXValue = Number.isNaN(val) || val < 0 ? null : val;
+          renderScatterChart();
+        });
+
+        dom.btnInterpolate.addEventListener('click', toggleInterpolation);
+        dom.btnNewSeries.addEventListener('click', startNewSeriesManually);
+        dom.btnResetData.addEventListener('click', resetAllData);
+        dom.btnExportCsv.addEventListener('click', exportCsv);
+        dom.btnExportHtml.addEventListener('click', exportStandaloneHtml);
+
+        const toggleTheory = (open) => {
+          const next = typeof open === 'boolean' ? open : !dom.theoryDrawer.classList.contains('is-open');
+          dom.theoryDrawer.classList.toggle('is-open', next);
+          dom.btnToggleTheory.setAttribute('aria-expanded', String(next));
+        };
+
+        dom.btnToggleTheory.addEventListener('click', () => toggleTheory());
+        dom.btnCloseTheory.addEventListener('click', () => toggleTheory(false));
+      }
+
+      // ======================================================================
+      // AVVIO APPLICAZIONE
+      // ======================================================================
+      function init() {
+        initWirePool();
+        createNewSeries(state.voltage);
+        state.currentSample = measureInstruments();
+        bindEvents();
+        updateInstrumentsUI();
+        renderAnalysisWorkspace();
+        startLabTimers();
+      }
+
+      init();
+    })();
+  </script></body></html>
